@@ -18,8 +18,8 @@ const PREFIX = ".";
 const TOKEN = process.env.BOT_TOKEN;
 const OWNER_ID = process.env.OWNER_ID;
 const MANAGER_ROLE_ID = process.env.MANAGER_ROLE_ID;
-const CLIENT_ID = process.env.CLIENT_ID;
-const GUILD_ID = process.env.GUILD_ID;
+const CLIENT_ID = process.env.CLIENT_ID || "1478880843492491518";
+const GUILD_ID = process.env.GUILD_ID || "123456789012345678";
 
 // ===== CLIENT =====
 const client = new Client({
@@ -81,7 +81,8 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("pause").setDescription("Pause the session"))
       .addSubcommand(s=>s.setName("resume").setDescription("Resume the session"))
       .addSubcommand(s=>s.setName("view").setDescription("View session status"))
-      .addSubcommand(s=>s.setName("announce").setDescription("Announce the session").addStringOption(o=>o.setName("message").setDescription("Announcement").setRequired(true))),
+      .addSubcommand(s=>s.setName("announce").setDescription("Announce the session").addStringOption(o=>o.setName("message").setDescription("Announcement").setRequired(true)))
+      .addSubcommand(s=>s.setName("vote").setDescription("Start a session vote").addStringOption(o=>o.setName("question").setDescription("The question to vote on").setRequired(true))),
     new SlashCommandBuilder().setName("shift").setDescription("Shift commands")
       .addSubcommand(s=>s.setName("start").setDescription("Start your shift").addStringOption(o=>o.setName("department").setDescription("Department").setRequired(false)))
       .addSubcommand(s=>s.setName("end").setDescription("End your shift"))
@@ -136,7 +137,32 @@ async function handleEmbedDelete(target,id){ delete embedsDB[id]; saveJSON("./em
 async function handleSessionStart(target,name){ /* start session logic */ }
 async function handleSessionEnd(target){ /* end session logic */ }
 async function handleSessionView(target){ /* show session stats logic */ }
-async function handleSessionVote(target,vote){ /* vote logic */ }
+async function handleSessionVote(target, question) {
+  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
+
+  const embed = new EmbedBuilder()
+    .setTitle("Session Vote")
+    .setDescription(question)
+    .setColor("#5865F2")
+    .addFields(
+      { name: "Yes", value: "0", inline: true },
+      { name: "No", value: "0", inline: true }
+    )
+    .setTimestamp();
+
+  const row = new ActionRowBuilder()
+    .addComponents(
+      new ButtonBuilder().setCustomId("session_vote_yes").setLabel("Yes").setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId("session_vote_no").setLabel("No").setStyle(ButtonStyle.Danger)
+    );
+
+  const msg = await target.reply({ embeds: [embed], components: [row], fetchReply: true });
+  
+  // Store vote data
+  if (!sessionsDB.votes) sessionsDB.votes = {};
+  sessionsDB.votes[msg.id] = { question, yes: [], no: [] };
+  saveJSON("./sessions.json", sessionsDB);
+}
 
 // 3️⃣ SHIFTS
 async function handleShiftStart(target,department){ /* start shift logic */ }
@@ -198,6 +224,35 @@ client.on("messageCreate", async message=>{
 
 // ===== INTERACTION HANDLER (SLASH + BUTTONS + MODALS) =====
 client.on("interactionCreate", async interaction=>{
+  if (interaction.isButton()) {
+    const { customId, user, message } = interaction;
+    if (customId.startsWith("session_vote_")) {
+      const type = customId.split("_")[2]; // yes or no
+      const voteData = sessionsDB.votes?.[message.id];
+      if (!voteData) return interaction.reply({ content: "Vote data not found.", ephemeral: true });
+
+      // Remove from other side if present
+      const other = type === "yes" ? "no" : "yes";
+      voteData[other] = voteData[other].filter(id => id !== user.id);
+      
+      if (!voteData[type].includes(user.id)) {
+        voteData[type].push(user.id);
+      } else {
+        voteData[type] = voteData[type].filter(id => id !== user.id);
+      }
+
+      saveJSON("./sessions.json", sessionsDB);
+
+      const embed = EmbedBuilder.from(message.embeds[0]);
+      embed.setFields(
+        { name: "Yes", value: `${voteData.yes.length}`, inline: true },
+        { name: "No", value: `${voteData.no.length}`, inline: true }
+      );
+
+      return interaction.update({ embeds: [embed] });
+    }
+  }
+
   if(interaction.isChatInputCommand()){
     const { commandName, options, member, user, channel, guild } = interaction;
     const sub = options.getSubcommand(false);
@@ -235,6 +290,7 @@ client.on("interactionCreate", async interaction=>{
         if (sub === "start") return handleSessionStart(interaction, options.getString("name"));
         if (sub === "end") return handleSessionEnd(interaction);
         if (sub === "view") return handleSessionView(interaction);
+        if (sub === "vote") return handleSessionVote(interaction, options.getString("question"));
         return interaction.reply({ content: `Subcommand ${sub} acknowledged. Logic pending implementation.`, ephemeral: true });
     }
 
