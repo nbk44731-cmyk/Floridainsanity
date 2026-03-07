@@ -18,8 +18,8 @@ const PREFIX = ".";
 const TOKEN = process.env.BOT_TOKEN;
 const OWNER_ID = process.env.OWNER_ID;
 const MANAGER_ROLE_ID = process.env.MANAGER_ROLE_ID;
-const CLIENT_ID = process.env.CLIENT_ID || "1478880843492491518";
-const GUILD_ID = process.env.GUILD_ID || "123456789012345678";
+const CLIENT_ID = process.env.CLIENT_ID;
+const GUILD_ID = process.env.GUILD_ID;
 
 // ===== CLIENT =====
 const client = new Client({
@@ -115,8 +115,19 @@ async function registerSlashCommands(){
   ].map(c=>c.toJSON());
 
   const rest = new REST({version:"10"}).setToken(TOKEN);
-  await rest.put(Routes.applicationGuildCommands(CLIENT_ID,GUILD_ID),{body:commands});
-  console.log("Slash commands registered ✅");
+  try {
+    if (GUILD_ID && CLIENT_ID) {
+      await rest.put(Routes.applicationGuildCommands(CLIENT_ID,GUILD_ID),{body:commands});
+      console.log("Slash commands registered for guild ✅");
+    } else if (CLIENT_ID) {
+      await rest.put(Routes.applicationCommands(CLIENT_ID),{body:commands});
+      console.log("Slash commands registered globally ✅");
+    } else {
+      console.log("⚠️ CLIENT_ID not set - commands not registered. Set CLIENT_ID in environment variables.");
+    }
+  } catch (err) {
+    console.error("Failed to register commands:", err.message);
+  }
 }
 
 // ===== COMMAND HANDLERS =====
