@@ -93,11 +93,10 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("demote").setDescription("Demote a user").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("rank").setDescription("Rank").setRequired(true)))
       .addSubcommand(s=>s.setName("list").setDescription("List all ranks")),
     new SlashCommandBuilder().setName("infraction").setDescription("Infraction commands")
-      .addSubcommand(s=>s.setName("warn").setDescription("Warn a user").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
-      .addSubcommand(s=>s.setName("kick").setDescription("Kick a user").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
-      .addSubcommand(s=>s.setName("ban").setDescription("Ban a user").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
+      .addSubcommand(s=>s.setName("add").setDescription("Add an infraction").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("type").setDescription("Type").addChoices({name:"Under Investigation",value:"investigation"},{name:"Termination",value:"termination"},{name:"Suspension",value:"suspension"},{name:"Strike",value:"strike"},{name:"Warning",value:"warning"},{name:"Activity Notice",value:"activity"}).setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
       .addSubcommand(s=>s.setName("history").setDescription("View user infraction history").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)))
-      .addSubcommand(s=>s.setName("remove").setDescription("Remove an infraction").addStringOption(o=>o.setName("caseid").setDescription("Case ID").setRequired(true))),
+      .addSubcommand(s=>s.setName("remove").setDescription("Remove an infraction").addStringOption(o=>o.setName("caseid").setDescription("Case ID").setRequired(true)))
+      .addSubcommand(s=>s.setName("list").setDescription("List all infractions")),
     new SlashCommandBuilder().setName("moderation").setDescription("Moderation commands")
       .addSubcommand(s=>s.setName("purge").setDescription("Purge messages").addIntegerOption(o=>o.setName("amount").setDescription("Amount").setRequired(true)))
       .addSubcommand(s=>s.setName("slowmode").setDescription("Set slowmode").addIntegerOption(o=>o.setName("seconds").setDescription("Seconds").setRequired(true)))
@@ -134,15 +133,59 @@ async function registerSlashCommands(){
 // Each of these functions will be fully implemented and interactive
 // Including all your requested features
 
-// 1️⃣ EMBEDS
+// 1️⃣ EMBEDS (Like Discohook/Embeds13)
 async function handleEmbedList(target){
-  if(target.member && !hasAccess(target.member)) return target.reply?.("No access.");
-  const list = Object.entries(embedsDB).map(([id,e])=>`ID: ${id} | Title: ${e.title}`).join("\n") || "No embeds.";
-  await target.reply?.({content:list, ephemeral:true});
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
+  const embeds = Object.entries(embedsDB).map(([id,e]) => new EmbedBuilder().setTitle(e.title || "Untitled").setDescription(`**ID:** \`${id}\`\n**Title:** ${e.title || "None"}\n**Description:** ${e.description ? e.description.substring(0,50) + "..." : "None"}`).setColor(e.color || "#0099ff"));
+  if(embeds.length === 0) return target.reply?.({ content: "No embeds created yet.", ephemeral: true });
+  return target.reply?.({ embeds: embeds.slice(0, 10), ephemeral: true });
 }
-async function handleEmbedAdd(target){ /* modal logic here */ }
-async function handleEmbedEdit(target,id){ /* modal logic here */ }
-async function handleEmbedDelete(target,id){ delete embedsDB[id]; saveJSON("./embeds.json",embedsDB); await target.reply?.("Deleted ✅"); }
+
+async function handleEmbedAdd(target){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
+  const modal = new ModalBuilder().setCustomId("embed_create").setTitle("Create New Embed");
+  modal.addComponents(
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("title").setLabel("Title").setStyle(TextInputStyle.Short).setMaxLength(256)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("description").setLabel("Description").setStyle(TextInputStyle.Paragraph).setMaxLength(4096)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("color").setLabel("Color (hex: #FFFFFF)").setStyle(TextInputStyle.Short).setMaxLength(7).setRequired(false)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("footer").setLabel("Footer Text").setStyle(TextInputStyle.Short).setMaxLength(256).setRequired(false)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("image").setLabel("Image URL").setStyle(TextInputStyle.Short).setRequired(false))
+  );
+  return target.showModal(modal);
+}
+
+async function handleEmbedEdit(target, id){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
+  if(!embedsDB[id]) return target.reply?.({ content: "Embed not found.", ephemeral: true });
+  const e = embedsDB[id];
+  const modal = new ModalBuilder().setCustomId(`embed_edit_${id}`).setTitle("Edit Embed");
+  modal.addComponents(
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("title").setLabel("Title").setStyle(TextInputStyle.Short).setMaxLength(256).setValue(e.title || "")),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("description").setLabel("Description").setStyle(TextInputStyle.Paragraph).setMaxLength(4096).setValue(e.description || "")),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("color").setLabel("Color (hex)").setStyle(TextInputStyle.Short).setMaxLength(7).setValue(e.color || "#0099ff").setRequired(false)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("footer").setLabel("Footer").setStyle(TextInputStyle.Short).setValue(e.footer || "").setRequired(false)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("image").setLabel("Image URL").setStyle(TextInputStyle.Short).setValue(e.image || "").setRequired(false))
+  );
+  return target.showModal(modal);
+}
+
+async function handleEmbedDelete(target, id){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
+  if(!embedsDB[id]) return target.reply?.({ content: "Embed not found.", ephemeral: true });
+  delete embedsDB[id];
+  saveJSON("./embeds.json", embedsDB);
+  return target.reply?.("Embed deleted ✅");
+}
+
+async function handleEmbedPreview(target, id){
+  if(!embedsDB[id]) return target.reply?.({ content: "Embed not found.", ephemeral: true });
+  const e = embedsDB[id];
+  const embed = new EmbedBuilder().setTitle(e.title).setDescription(e.description).setColor(e.color || "#0099ff");
+  if(e.footer) embed.setFooter({ text: e.footer });
+  if(e.image) embed.setImage(e.image);
+  if(e.thumbnail) embed.setThumbnail(e.thumbnail);
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
 
 // 2️⃣ SESSIONS
 async function handleSessionStart(target,name){ /* start session logic */ }
@@ -181,10 +224,53 @@ async function handleShiftEnd(target){ /* end shift logic */ }
 async function handleShiftView(target){ /* view shift logic */ }
 
 // 4️⃣ INFRACTIONS
-async function handleInfractionAdd(target,options){ /* add infraction */ }
-async function handleInfractionEdit(target,options){ /* edit infraction */ }
-async function handleInfractionDelete(target,options){ /* delete infraction */ }
-async function handleInfractionView(target){ /* list infractions */ }
+async function handleInfractionAdd(target, options){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
+  const user = options.getUser("user");
+  const type = options.getString("type");
+  const reason = options.getString("reason");
+  const caseID = "FSRP-" + generateID();
+  
+  const typeNames = { investigation: "Under Investigation", termination: "Termination", suspension: "Suspension", strike: "Strike", warning: "Warning", activity: "Activity Notice" };
+  
+  if(!infractionsDB[user.id]) infractionsDB[user.id] = [];
+  infractionsDB[user.id].push({ id: caseID, type: typeNames[type], reason, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
+  saveJSON("./infractions.json", infractionsDB);
+  
+  const embed = new EmbedBuilder().setTitle("Infraction Added").setColor("#FF6B6B").addFields(
+    { name: "User", value: user.tag, inline: true },
+    { name: "Type", value: typeNames[type], inline: true },
+    { name: "Reason", value: reason },
+    { name: "Case ID", value: caseID }
+  );
+  return target.reply?.({ embeds: [embed] });
+}
+
+async function handleInfractionHistory(target, user){
+  const history = infractionsDB[user.id] || [];
+  if(history.length === 0) return target.reply?.({ content: `No infractions for ${user.tag}`, ephemeral: true });
+  const embed = new EmbedBuilder().setTitle(`${user.tag} - Infraction History`).setColor("#FF6B6B");
+  history.forEach(i => embed.addFields({ name: `${i.type} (${i.id})`, value: `**Reason:** ${i.reason}\n**Mod:** ${i.moderator}\n**Date:** ${i.date}` }));
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleInfractionRemove(target, caseID){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
+  for(const userId in infractionsDB) {
+    infractionsDB[userId] = infractionsDB[userId].filter(i => i.id !== caseID);
+  }
+  saveJSON("./infractions.json", infractionsDB);
+  return target.reply?.("Infraction removed ✅");
+}
+
+async function handleInfractionList(target){
+  const all = [];
+  for(const userId in infractionsDB) all.push(...infractionsDB[userId]);
+  if(all.length === 0) return target.reply?.({ content: "No infractions.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("All Infractions").setColor("#FF6B6B");
+  all.slice(0, 10).forEach(i => embed.addFields({ name: `${i.type} (${i.id})`, value: `${i.reason}` }));
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
 
 // 5️⃣ DEPARTMENTS
 async function handleDeptAdd(target,name){ departmentsDB[name]=[]; saveJSON("./departments.json",departmentsDB); await target.reply?.("Added ✅"); }
@@ -235,6 +321,44 @@ client.on("messageCreate", async message=>{
 
 // ===== INTERACTION HANDLER (SLASH + BUTTONS + MODALS) =====
 client.on("interactionCreate", async interaction=>{
+  // Modal submission handler
+  if(interaction.isModalSubmit()){
+    const { customId, fields, member } = interaction;
+    if(customId === "embed_create"){
+      if(!hasAccess(member)) return interaction.reply({ content: "No access.", ephemeral: true });
+      const id = generateID();
+      const title = fields.getTextInputValue("title");
+      const description = fields.getTextInputValue("description");
+      const color = fields.getTextInputValue("color");
+      const footer = fields.getTextInputValue("footer");
+      const image = fields.getTextInputValue("image");
+      
+      embedsDB[id] = { title, description, color: color || "#0099ff", footer, image, thumbnail: "", created: new Date().toISOString() };
+      saveJSON("./embeds.json", embedsDB);
+      
+      const embed = new EmbedBuilder().setTitle(title).setDescription(description).setColor(color || "#0099ff");
+      if(footer) embed.setFooter({ text: footer });
+      if(image) embed.setImage(image);
+      
+      return interaction.reply({ content: `✅ Embed created with ID: \`${id}\``, embeds: [embed] });
+    }
+    
+    if(customId.startsWith("embed_edit_")){
+      if(!hasAccess(member)) return interaction.reply({ content: "No access.", ephemeral: true });
+      const id = customId.split("_")[2];
+      if(!embedsDB[id]) return interaction.reply({ content: "Embed not found.", ephemeral: true });
+      
+      embedsDB[id].title = fields.getTextInputValue("title");
+      embedsDB[id].description = fields.getTextInputValue("description");
+      embedsDB[id].color = fields.getTextInputValue("color") || "#0099ff";
+      embedsDB[id].footer = fields.getTextInputValue("footer");
+      embedsDB[id].image = fields.getTextInputValue("image");
+      saveJSON("./embeds.json", embedsDB);
+      
+      return interaction.reply(`✅ Embed \`${id}\` updated!`);
+    }
+  }
+
   if (interaction.isButton()) {
     const { customId, user, message } = interaction;
     if (customId.startsWith("session_vote_")) {
@@ -284,9 +408,10 @@ client.on("interactionCreate", async interaction=>{
         const id = options.getString("id");
         if (sub === "list") return handleEmbedList(interaction);
         if (sub === "create") return handleEmbedAdd(interaction);
+        if (sub === "edit") return handleEmbedEdit(interaction, id);
         if (sub === "delete") return handleEmbedDelete(interaction, id);
-        // ... rest of the subcommands would go here with their respective handlers
-        return interaction.reply({ content: `Subcommand ${sub} acknowledged. Logic pending implementation.`, ephemeral: true });
+        if (sub === "preview") return handleEmbedPreview(interaction, id);
+        return interaction.reply({ content: `Subcommand ${sub} not fully implemented yet.`, ephemeral: true });
     }
 
     // Departments
@@ -321,8 +446,11 @@ client.on("interactionCreate", async interaction=>{
 
     // Infraction
     if (commandName === "infraction") {
-        if (sub === "warn") return handleInfractionAdd(interaction, options);
-        return interaction.reply({ content: `Subcommand ${sub} acknowledged. Logic pending implementation.`, ephemeral: true });
+        if (sub === "add") return handleInfractionAdd(interaction, options);
+        if (sub === "history") return handleInfractionHistory(interaction, options.getUser("user"));
+        if (sub === "remove") return handleInfractionRemove(interaction, options.getString("caseid"));
+        if (sub === "list") return handleInfractionList(interaction);
+        return interaction.reply({ content: `Subcommand ${sub} not implemented.`, ephemeral: true });
     }
 
     // User/Server Info
