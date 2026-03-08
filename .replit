@@ -42,4 +42,3 @@ outputType = "console"
 [userenv]
 
 [userenv.shared]
-CLIENT_ID = "1478880843492491518"
