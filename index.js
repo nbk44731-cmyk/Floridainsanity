@@ -93,11 +93,11 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("demote").setDescription("Demote a user").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("rank").setDescription("Rank").setRequired(true)))
       .addSubcommand(s=>s.setName("list").setDescription("List all ranks")),
     new SlashCommandBuilder().setName("infraction").setDescription("Infraction commands")
-      .addSubcommand(s=>s.setName("add").setDescription("Add an infraction").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("type").setDescription("Type").addChoices({name:"Under Investigation",value:"investigation"},{name:"Termination",value:"termination"},{name:"Suspension",value:"suspension"},{name:"Strike",value:"strike"},{name:"Warning",value:"warning"},{name:"Activity Notice",value:"activity"}).setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
+      .addSubcommand(s=>s.setName("add").setDescription("Add an infraction").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("type").setDescription("Type").addChoices({name:"Under Investigation",value:"investigation"},{name:"Termination",value:"termination"},{name:"Suspension",value:"suspension"},{name:"Strike",value:"strike"},{name:"Warning",value:"warning"},{name:"Activity Notice",value:"activity"}).setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)).addBooleanOption(o=>o.setName("appealable").setDescription("Allow appeal").setRequired(true)))
       .addSubcommand(s=>s.setName("history").setDescription("View user infraction history").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)))
       .addSubcommand(s=>s.setName("remove").setDescription("Remove an infraction").addStringOption(o=>o.setName("caseid").setDescription("Case ID").setRequired(true)))
       .addSubcommand(s=>s.setName("list").setDescription("List all infractions")),
-    new SlashCommandBuilder().setName("globalban").setDescription("Globally ban a user").addUserOption(o=>o.setName("user").setDescription("User to ban").setRequired(true)),
+    new SlashCommandBuilder().setName("globalban").setDescription("Globally ban a user").addUserOption(o=>o.setName("user").setDescription("User to ban").setRequired(true)).addBooleanOption(o=>o.setName("appealable").setDescription("Allow appeal").setRequired(true)),
     new SlashCommandBuilder().setName("moderation").setDescription("Moderation commands")
       .addSubcommand(s=>s.setName("purge").setDescription("Purge messages").addIntegerOption(o=>o.setName("amount").setDescription("Amount").setRequired(true)))
       .addSubcommand(s=>s.setName("slowmode").setDescription("Set slowmode").addIntegerOption(o=>o.setName("seconds").setDescription("Seconds").setRequired(true)))
@@ -119,9 +119,6 @@ async function registerSlashCommands(){
     new SlashCommandBuilder().setName("training").setDescription("Training session commands")
       .addSubcommand(s=>s.setName("start").setDescription("Start training session").addStringOption(o=>o.setName("topic").setDescription("Training topic").setRequired(true)).addUserOption(o=>o.setName("instructor").setDescription("Instructor").setRequired(false)))
       .addSubcommand(s=>s.setName("end").setDescription("End training session"))
-      .addSubcommand(s=>s.setName("add-student").setDescription("Add student to training").addUserOption(o=>o.setName("user").setDescription("Student").setRequired(true)))
-      .addSubcommand(s=>s.setName("remove-student").setDescription("Remove student from training").addUserOption(o=>o.setName("user").setDescription("Student").setRequired(true)))
-      .addSubcommand(s=>s.setName("status").setDescription("View training status"))
       .addSubcommand(s=>s.setName("certify").setDescription("Certify student completion").addUserOption(o=>o.setName("user").setDescription("Student").setRequired(true)).addStringOption(o=>o.setName("course").setDescription("Course name").setRequired(true))),
     new SlashCommandBuilder().setName("admin").setDescription("Administrative commands")
       .addSubcommand(s=>s.setName("appeal").setDescription("Submit appeal").addStringOption(o=>o.setName("type").setDescription("Appeal type").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
@@ -302,19 +299,21 @@ async function handleInfractionAdd(target, options){
   const user = options.getUser("user");
   const type = options.getString("type");
   const reason = options.getString("reason");
+  const appealable = options.getBoolean("appealable");
   const caseID = "FSRP-" + generateID();
   
   const typeNames = { investigation: "Under Investigation", termination: "Termination", suspension: "Suspension", strike: "Strike", warning: "Warning", activity: "Activity Notice" };
   
   if(!infractionsDB[user.id]) infractionsDB[user.id] = [];
-  infractionsDB[user.id].push({ id: caseID, type: typeNames[type], reason, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
+  infractionsDB[user.id].push({ id: caseID, type: typeNames[type], reason, moderator: target.member?.user.username || "System", date: new Date().toISOString(), appealable });
   saveJSON("./infractions.json", infractionsDB);
   
   const embed = new EmbedBuilder().setTitle("⚠️ Infraction Issued").setColor("#FF6B6B").setThumbnail(user.displayAvatarURL()).addFields(
     { name: "👤 User", value: user.tag, inline: true },
     { name: "📋 Type", value: typeNames[type], inline: true },
     { name: "📝 Reason", value: reason, inline: false },
-    { name: "🔖 Case ID", value: `\`${caseID}\`` }
+    { name: "🔖 Case ID", value: `\`${caseID}\`` },
+    { name: "🔴 Appealable", value: appealable ? "✅ Yes" : "❌ No", inline: true }
   ).setTimestamp();
   return target.reply?.({ embeds: [embed], ephemeral: true });
 }
@@ -377,12 +376,14 @@ async function handleDeptList(target){
 }
 
 // 6️⃣ BANS
-async function handleBanGlobal(target,userID){ 
+async function handleBanGlobal(target,userID,appealable){ 
   if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
   if(!departmentsDB.GlobalBans) departmentsDB.GlobalBans = [];
-  if(!departmentsDB.GlobalBans.includes(userID)) departmentsDB.GlobalBans.push(userID);
+  if(!departmentsDB.GlobalBans.find(b => (typeof b === 'string' ? b === userID : b.userId === userID))) {
+    departmentsDB.GlobalBans.push({ userId: userID, appealable, date: new Date().toISOString() });
+  }
   saveJSON("./departments.json", departmentsDB);
-  const embed = new EmbedBuilder().setTitle("🚫 Global Ban Issued").setColor("#FF6B6B").addFields({ name: "User ID", value: userID }, { name: "Status", value: "Globally Banned" }).setTimestamp();
+  const embed = new EmbedBuilder().setTitle("🚫 Global Ban Issued").setColor("#FF6B6B").addFields({ name: "User ID", value: userID }, { name: "Status", value: "Globally Banned" }, { name: "🔴 Appealable", value: appealable ? "✅ Yes" : "❌ No" }).setTimestamp();
   return target.reply?.({ embeds: [embed], ephemeral: true });
 }
 
@@ -582,30 +583,6 @@ async function handleTrainingEnd(target){
   return target.reply?.({ embeds: [embed], ephemeral: true });
 }
 
-async function handleAddStudent(target, user){
-  if(!currentTraining.topic) return target.reply?.({ content: "❌ No active training session.", ephemeral: true });
-  if(!currentTraining.students.includes(user.id)) currentTraining.students.push(user.id);
-  const embed = new EmbedBuilder().setTitle("✅ Student Added").setColor("#00AA00").addFields({ name: "Student", value: user.username }, { name: "Training", value: currentTraining.topic }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
-}
-
-async function handleRemoveStudent(target, user){
-  if(!currentTraining.topic) return target.reply?.({ content: "❌ No active training session.", ephemeral: true });
-  currentTraining.students = currentTraining.students.filter(s => s !== user.id);
-  const embed = new EmbedBuilder().setTitle("✅ Student Removed").setColor("#FF6B6B").addFields({ name: "Student", value: user.username }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
-}
-
-async function handleTrainingStatus(target){
-  if(!currentTraining.topic) return target.reply?.({ content: "❌ No active training session.", ephemeral: true });
-  const embed = new EmbedBuilder().setTitle("📚 Training Status").setColor("#5865F2").addFields(
-    { name: "Topic", value: currentTraining.topic },
-    { name: "Instructor", value: currentTraining.instructor },
-    { name: "Students", value: currentTraining.students.length.toString() }
-  ).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
-}
-
 async function handleCertify(target, user, course){
   if(!departmentsDB.certifications) departmentsDB.certifications = {};
   if(!departmentsDB.certifications[user.id]) departmentsDB.certifications[user.id] = [];
@@ -617,6 +594,22 @@ async function handleCertify(target, user, course){
 
 // 🛡️ ADMIN
 async function handleAppeal(target, type, reason){
+  const userId = target.user.id;
+  let isAppealable = false;
+  
+  // Check if user has appealable infractions
+  if(infractionsDB[userId]) {
+    const appealableInfraction = infractionsDB[userId].find(i => i.appealable === true);
+    if(appealableInfraction) isAppealable = true;
+  }
+  
+  // Check if user has appealable bans
+  if(departmentsDB.GlobalBans && departmentsDB.GlobalBans.some(b => b.userId === userId && b.appealable === true)) {
+    isAppealable = true;
+  }
+  
+  if(!isAppealable) return target.reply?.({ content: "❌ You have no appealable infractions or bans.", ephemeral: true });
+  
   if(!departmentsDB.appeals) departmentsDB.appeals = [];
   const appealId = `APPEAL-${Date.now()}`;
   departmentsDB.appeals.push({ id: appealId, userId: target.user.id, type, reason, status: "pending", date: new Date().toISOString() });
@@ -849,7 +842,7 @@ client.on("interactionCreate", async interaction=>{
 
     // Global Ban
     if (commandName === "globalban") {
-        return handleBanGlobal(interaction, options.getUser("user").id);
+        return handleBanGlobal(interaction, options.getUser("user").id, options.getBoolean("appealable"));
     }
 
     // LEO Logging
@@ -866,9 +859,6 @@ client.on("interactionCreate", async interaction=>{
     if (commandName === "training") {
         if (sub === "start") return handleTrainingStart(interaction, options.getString("topic"), options.getUser("instructor"));
         if (sub === "end") return handleTrainingEnd(interaction);
-        if (sub === "add-student") return handleAddStudent(interaction, options.getUser("user"));
-        if (sub === "remove-student") return handleRemoveStudent(interaction, options.getUser("user"));
-        if (sub === "status") return handleTrainingStatus(interaction);
         if (sub === "certify") return handleCertify(interaction, options.getUser("user"), options.getString("course"));
     }
 
