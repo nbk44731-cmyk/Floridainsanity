@@ -97,6 +97,7 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("history").setDescription("View user infraction history").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)))
       .addSubcommand(s=>s.setName("remove").setDescription("Remove an infraction").addStringOption(o=>o.setName("caseid").setDescription("Case ID").setRequired(true)))
       .addSubcommand(s=>s.setName("list").setDescription("List all infractions")),
+    new SlashCommandBuilder().setName("globalban").setDescription("Globally ban a user").addUserOption(o=>o.setName("user").setDescription("User to ban").setRequired(true)),
     new SlashCommandBuilder().setName("moderation").setDescription("Moderation commands")
       .addSubcommand(s=>s.setName("purge").setDescription("Purge messages").addIntegerOption(o=>o.setName("amount").setDescription("Amount").setRequired(true)))
       .addSubcommand(s=>s.setName("slowmode").setDescription("Set slowmode").addIntegerOption(o=>o.setName("seconds").setDescription("Seconds").setRequired(true)))
@@ -677,6 +678,11 @@ client.on("interactionCreate", async interaction=>{
         if (sub === "slowmode") return handleSlowmode(interaction, options.getInteger("seconds"));
         if (sub === "lockdown") return handleLockdown(interaction);
         if (sub === "unlock") return handleUnlock(interaction);
+    }
+
+    // Global Ban
+    if (commandName === "globalban") {
+        return handleBanGlobal(interaction, options.getUser("user").id);
     }
 
     return interaction.reply({ content: "✅ Command acknowledged!", ephemeral: true });
