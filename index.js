@@ -356,12 +356,135 @@ async function handleDeptList(target){
 }
 
 // 6️⃣ BANS
-async function handleBanGlobal(target,userID){ /* global ban logic */ }
-async function handleBanDept(target,dept,userID){ /* department ban logic */ }
+async function handleBanGlobal(target,userID){ 
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!departmentsDB.GlobalBans) departmentsDB.GlobalBans = [];
+  if(!departmentsDB.GlobalBans.includes(userID)) departmentsDB.GlobalBans.push(userID);
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("🚫 Global Ban Issued").setColor("#FF6B6B").addFields({ name: "User ID", value: userID }, { name: "Status", value: "Globally Banned" }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleBanDept(target,dept,userID){ 
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!departmentsDB[dept]) return target.reply?.({ content: "❌ Department not found.", ephemeral: true });
+  departmentsDB[dept] = departmentsDB[dept].filter(u => u !== userID);
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("🚫 Department Ban Issued").setColor("#FF6B6B").addFields({ name: "User ID", value: userID }, { name: "Department", value: dept }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
 
 // 7️⃣ PROMOTIONS
-async function handlePromote(target,userID,rank){ /* promote logic */ }
-async function handleDemote(target,userID,rank){ /* demote logic */ }
+async function handlePromote(target,userID,rank){ 
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!departmentsDB.promotions) departmentsDB.promotions = {};
+  departmentsDB.promotions[userID] = { rank, date: new Date().toISOString(), promotedBy: target.member?.user.username };
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("⬆️ User Promoted").setColor("#FFD700").addFields({ name: "User ID", value: userID }, { name: "New Rank", value: rank }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleDemote(target,userID,rank){ 
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!departmentsDB.promotions) departmentsDB.promotions = {};
+  departmentsDB.promotions[userID] = { rank, date: new Date().toISOString(), demotedBy: target.member?.user.username };
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("⬇️ User Demoted").setColor("#FF6B6B").addFields({ name: "User ID", value: userID }, { name: "New Rank", value: rank }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// 8️⃣ USER INFO
+async function handleUserInfo(target, user){
+  const targetUser = user || target.member?.user;
+  if(!targetUser) return target.reply?.({ content: "❌ User not found.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle(`👤 ${targetUser.username}`).setColor("#5865F2").setThumbnail(targetUser.displayAvatarURL()).addFields(
+    { name: "User ID", value: targetUser.id, inline: true },
+    { name: "Created", value: new Date(targetUser.createdTimestamp).toLocaleDateString(), inline: true },
+    { name: "Bot", value: targetUser.bot ? "Yes" : "No", inline: true }
+  ).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleUserAvatar(target, user){
+  const targetUser = user || target.member?.user;
+  if(!targetUser) return target.reply?.({ content: "❌ User not found.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle(`${targetUser.username}'s Avatar`).setColor("#5865F2").setImage(targetUser.displayAvatarURL({ size: 1024 })).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// 9️⃣ SERVER INFO
+async function handleServerInfo(target){
+  const guild = target.guild;
+  if(!guild) return target.reply?.({ content: "❌ Guild not found.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle(`🏰 ${guild.name}`).setColor("#5865F2").setThumbnail(guild.iconURL()).addFields(
+    { name: "Server ID", value: guild.id, inline: true },
+    { name: "Members", value: guild.memberCount.toString(), inline: true },
+    { name: "Channels", value: guild.channels.cache.size.toString(), inline: true },
+    { name: "Owner", value: `<@${guild.ownerId}>`, inline: true },
+    { name: "Created", value: new Date(guild.createdTimestamp).toLocaleDateString(), inline: true },
+    { name: "Boost Level", value: `Level ${guild.premiumTier}`, inline: true }
+  ).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleServerStats(target){
+  const guild = target.guild;
+  if(!guild) return target.reply?.({ content: "❌ Guild not found.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle(`📊 ${guild.name} Stats`).setColor("#5865F2").addFields(
+    { name: "Total Members", value: guild.memberCount.toString(), inline: true },
+    { name: "Roles", value: guild.roles.cache.size.toString(), inline: true },
+    { name: "Text Channels", value: guild.channels.cache.filter(c => c.isText()).size.toString(), inline: true },
+    { name: "Voice Channels", value: guild.channels.cache.filter(c => c.isVoice()).size.toString(), inline: true },
+    { name: "Emojis", value: guild.emojis.cache.size.toString(), inline: true },
+    { name: "Stickers", value: guild.stickers.cache.size.toString(), inline: true }
+  ).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// 🔟 MODERATION
+async function handlePurge(target, amount){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  try {
+    const deleted = await target.channel.bulkDelete(Math.min(amount, 100));
+    const embed = new EmbedBuilder().setTitle("🧹 Messages Purged").setColor("#00AA00").addFields({ name: "Deleted", value: deleted.size.toString() }).setTimestamp();
+    return target.reply?.({ embeds: [embed], ephemeral: true });
+  } catch(e) {
+    return target.reply?.({ content: "❌ Failed to purge messages.", ephemeral: true });
+  }
+}
+
+async function handleSlowmode(target, seconds){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  try {
+    await target.channel.setRateLimitPerUser(seconds);
+    const embed = new EmbedBuilder().setTitle("⏱️ Slowmode Set").setColor("#00AA00").addFields({ name: "Duration", value: `${seconds}s` }).setTimestamp();
+    return target.reply?.({ embeds: [embed], ephemeral: true });
+  } catch(e) {
+    return target.reply?.({ content: "❌ Failed to set slowmode.", ephemeral: true });
+  }
+}
+
+async function handleLockdown(target){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  try {
+    await target.channel.permissionOverwrites.edit(target.guild.id, { SendMessages: false });
+    const embed = new EmbedBuilder().setTitle("🔒 Channel Locked").setColor("#FF6B6B").setTimestamp();
+    return target.reply?.({ embeds: [embed], ephemeral: true });
+  } catch(e) {
+    return target.reply?.({ content: "❌ Failed to lockdown channel.", ephemeral: true });
+  }
+}
+
+async function handleUnlock(target){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  try {
+    await target.channel.permissionOverwrites.edit(target.guild.id, { SendMessages: null });
+    const embed = new EmbedBuilder().setTitle("🔓 Channel Unlocked").setColor("#00AA00").setTimestamp();
+    return target.reply?.({ embeds: [embed], ephemeral: true });
+  } catch(e) {
+    return target.reply?.({ content: "❌ Failed to unlock channel.", ephemeral: true });
+  }
+}
 
 // ===== PREFIX HANDLER =====
 client.on("messageCreate", async message=>{
@@ -538,11 +661,25 @@ client.on("interactionCreate", async interaction=>{
     }
 
     // User/Server Info
-    if (commandName === "user" || commandName === "server") {
-        return interaction.reply({ content: `${commandName} info logic pending implementation.`, ephemeral: true });
+    if (commandName === "user") {
+        if (sub === "info") return handleUserInfo(interaction, options.getUser("user"));
+        if (sub === "avatar") return handleUserAvatar(interaction, options.getUser("user"));
+    }
+    
+    if (commandName === "server") {
+        if (sub === "info") return handleServerInfo(interaction);
+        if (sub === "stats") return handleServerStats(interaction);
     }
 
-    return interaction.reply({ content: "Command acknowledged. Full logic implementation for all subcommands requires a larger overhaul.", ephemeral: true });
+    // Moderation
+    if (commandName === "moderation") {
+        if (sub === "purge") return handlePurge(interaction, options.getInteger("amount"));
+        if (sub === "slowmode") return handleSlowmode(interaction, options.getInteger("seconds"));
+        if (sub === "lockdown") return handleLockdown(interaction);
+        if (sub === "unlock") return handleUnlock(interaction);
+    }
+
+    return interaction.reply({ content: "✅ Command acknowledged!", ephemeral: true });
   }
 });
 
