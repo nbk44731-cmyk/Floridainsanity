@@ -126,6 +126,33 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("audit").setDescription("View audit logs"))
       .addSubcommand(s=>s.setName("backup").setDescription("Create data backup"))
       .addSubcommand(s=>s.setName("restore").setDescription("Restore from backup")),
+    new SlashCommandBuilder().setName("stats").setDescription("View statistics")
+      .addSubcommand(s=>s.setName("personal").setDescription("Your personal stats"))
+      .addSubcommand(s=>s.setName("user").setDescription("User stats").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true))),
+    new SlashCommandBuilder().setName("leaderboard").setDescription("View leaderboards")
+      .addSubcommand(s=>s.setName("arrests").setDescription("Top arrests"))
+      .addSubcommand(s=>s.setName("activity").setDescription("Most active users"))
+      .addSubcommand(s=>s.setName("shifts").setDescription("Most hours logged")),
+    new SlashCommandBuilder().setName("reports").setDescription("Generate reports")
+      .addSubcommand(s=>s.setName("activity").setDescription("Activity report").addStringOption(o=>o.setName("period").setDescription("Period (day/week/month)").setRequired(true)))
+      .addSubcommand(s=>s.setName("summary").setDescription("Server summary")),
+    new SlashCommandBuilder().setName("court").setDescription("Court commands")
+      .addSubcommand(s=>s.setName("file").setDescription("File a case").addUserOption(o=>o.setName("defendant").setDescription("Defendant").setRequired(true)).addStringOption(o=>o.setName("charges").setDescription("Charges").setRequired(true)))
+      .addSubcommand(s=>s.setName("list").setDescription("List all cases")),
+    new SlashCommandBuilder().setName("sentence").setDescription("Assign sentence").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("sentence").setDescription("Sentence").setRequired(true)),
+    new SlashCommandBuilder().setName("apply").setDescription("Submit job application").addStringOption(o=>o.setName("position").setDescription("Position").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Why you want this position").setRequired(true)),
+    new SlashCommandBuilder().setName("applications").setDescription("Manage applications")
+      .addSubcommand(s=>s.setName("list").setDescription("View pending applications"))
+      .addSubcommand(s=>s.setName("accept").setDescription("Accept application").addStringOption(o=>o.setName("appid").setDescription("Application ID").setRequired(true)))
+      .addSubcommand(s=>s.setName("reject").setDescription("Reject application").addStringOption(o=>o.setName("appid").setDescription("Application ID").setRequired(true))),
+    new SlashCommandBuilder().setName("hire").setDescription("Hire a user").addUserOption(o=>o.setName("user").setDescription("User to hire").setRequired(true)).addStringOption(o=>o.setName("position").setDescription("Position").setRequired(true)),
+    new SlashCommandBuilder().setName("whitelist").setDescription("Whitelist management")
+      .addSubcommand(s=>s.setName("add").setDescription("Add to whitelist").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)))
+      .addSubcommand(s=>s.setName("remove").setDescription("Remove from whitelist").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)))
+      .addSubcommand(s=>s.setName("list").setDescription("View whitelist")),
+    new SlashCommandBuilder().setName("incident").setDescription("Log incident").addStringOption(o=>o.setName("type").setDescription("Incident type").setRequired(true)).addStringOption(o=>o.setName("description").setDescription("Description").setRequired(true)),
+    new SlashCommandBuilder().setName("dutystatus").setDescription("Toggle duty status").addStringOption(o=>o.setName("status").setDescription("On or Off").addChoices({name:"On Duty",value:"on"},{name:"Off Duty",value:"off"}).setRequired(true)),
+    new SlashCommandBuilder().setName("patrol").setDescription("Assign patrol zone").addStringOption(o=>o.setName("zone").setDescription("Zone name").setRequired(true)),
     new SlashCommandBuilder().setName("ping").setDescription("Check bot latency"),
     new SlashCommandBuilder().setName("help").setDescription("Show all commands"),
     new SlashCommandBuilder().setName("shutdown").setDescription("Shutdown the bot")
@@ -647,6 +674,211 @@ async function handleRestore(target){
   return target.reply?.({ embeds: [embed], ephemeral: true });
 }
 
+// 📊 STATS
+async function handleStatsPersonal(target){
+  const userId = target.member?.user.id;
+  const embed = new EmbedBuilder().setTitle("📊 Your Stats").setColor("#5865F2").addFields(
+    { name: "Total Shifts", value: shiftsDB[userId]?.start ? "In Progress" : "0", inline: true },
+    { name: "Hours Logged", value: Math.round((shiftsDB[userId]?.total || 0) / 3600).toString(), inline: true }
+  ).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleStatsUser(target, user){
+  if(!user) return target.reply?.({ content: "❌ User not found.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle(`📊 ${user.username}'s Stats`).setColor("#5865F2").addFields(
+    { name: "Arrests", value: (infractionsDB[user.id]?.filter(i => i.type === "Arrest").length || 0).toString(), inline: true },
+    { name: "Infractions", value: (infractionsDB[user.id]?.length || 0).toString(), inline: true }
+  ).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// 🏆 LEADERBOARDS
+async function handleLeaderboardArrests(target){
+  const arrests = {};
+  for(const [userId, infractions] of Object.entries(infractionsDB)) {
+    arrests[userId] = infractions.filter(i => i.type === "Arrest").length;
+  }
+  const sorted = Object.entries(arrests).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const embed = new EmbedBuilder().setTitle("🏆 Top Arrests").setColor("#FFD700");
+  sorted.forEach((entry, i) => embed.addFields({ name: `${i+1}. User ${entry[0]}`, value: `${entry[1]} arrests`, inline: true }));
+  embed.setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleLeaderboardActivity(target){
+  const activity = {};
+  for(const [userId, infractions] of Object.entries(infractionsDB)) {
+    activity[userId] = infractions.length;
+  }
+  const sorted = Object.entries(activity).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const embed = new EmbedBuilder().setTitle("🏆 Most Active Users").setColor("#FFD700");
+  sorted.forEach((entry, i) => embed.addFields({ name: `${i+1}. User ${entry[0]}`, value: `${entry[1]} records`, inline: true }));
+  embed.setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleLeaderboardShifts(target){
+  const shifts = {};
+  for(const [userId, shift] of Object.entries(shiftsDB)) {
+    shifts[userId] = Math.round((shift.total || 0) / 3600);
+  }
+  const sorted = Object.entries(shifts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const embed = new EmbedBuilder().setTitle("🏆 Most Hours").setColor("#FFD700");
+  sorted.forEach((entry, i) => embed.addFields({ name: `${i+1}. User ${entry[0]}`, value: `${entry[1]} hours`, inline: true }));
+  embed.setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// 📝 REPORTS
+async function handleReportActivity(target, period){
+  const embed = new EmbedBuilder().setTitle(`📝 Activity Report (${period})`).setColor("#5865F2").addFields(
+    { name: "Total Infractions", value: Object.values(infractionsDB).reduce((a, b) => a + b.length, 0).toString() },
+    { name: "Unique Users", value: Object.keys(infractionsDB).length.toString() }
+  ).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleReportSummary(target){
+  const embed = new EmbedBuilder().setTitle("📊 Server Summary").setColor("#5865F2").addFields(
+    { name: "Total Infractions", value: Object.values(infractionsDB).reduce((a, b) => a + b.length, 0).toString() },
+    { name: "Departments", value: Object.keys(departmentsDB).length.toString() },
+    { name: "Active Trainings", value: currentTraining.topic ? "1 ongoing" : "None" }
+  ).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// ⚖️ COURT
+async function handleCourtFile(target, defendant, charges){
+  if(!departmentsDB.cases) departmentsDB.cases = [];
+  const caseId = `CASE-${Date.now()}`;
+  departmentsDB.cases.push({ id: caseId, defendant: defendant.id, charges, filed: new Date().toISOString(), status: "open" });
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("⚖️ Case Filed").setColor("#5865F2").addFields({ name: "Defendant", value: defendant.username }, { name: "Charges", value: charges }, { name: "Case ID", value: caseId }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleCourtList(target){
+  const cases = departmentsDB.cases || [];
+  if(cases.length === 0) return target.reply?.({ content: "✅ No cases filed.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("⚖️ Court Cases").setColor("#5865F2").setDescription(`Total: ${cases.length}`);
+  cases.slice(0, 10).forEach(c => embed.addFields({ name: c.id, value: `**Status:** ${c.status}\n**Charges:** ${c.charges}` }));
+  embed.setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleSentence(target, user, sentence){
+  if(!infractionsDB[user.id]) infractionsDB[user.id] = [];
+  const id = `SENTENCE-${Date.now()}`;
+  infractionsDB[user.id].push({ id, type: "Sentence", sentence, date: new Date().toISOString() });
+  saveJSON("./infractions.json", infractionsDB);
+  const embed = new EmbedBuilder().setTitle("⚖️ Sentence Issued").setColor("#FF6B6B").addFields({ name: "User", value: user.username }, { name: "Sentence", value: sentence }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// 💼 HIRING
+async function handleApply(target, position, reason){
+  if(!departmentsDB.applications) departmentsDB.applications = [];
+  const appId = `APP-${Date.now()}`;
+  departmentsDB.applications.push({ id: appId, userId: target.user.id, username: target.user.username, position, reason, status: "pending", date: new Date().toISOString() });
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("💼 Application Submitted").setColor("#00AA00").addFields({ name: "Position", value: position }, { name: "App ID", value: appId }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleApplicationsList(target){
+  const apps = departmentsDB.applications || [];
+  const pending = apps.filter(a => a.status === "pending");
+  if(pending.length === 0) return target.reply?.({ content: "✅ No pending applications.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("💼 Pending Applications").setColor("#5865F2");
+  pending.slice(0, 10).forEach(a => embed.addFields({ name: a.id, value: `**User:** ${a.username}\n**Position:** ${a.position}` }));
+  embed.setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleApplicationsAccept(target, appId){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const app = (departmentsDB.applications || []).find(a => a.id === appId);
+  if(!app) return target.reply?.({ content: "❌ Application not found.", ephemeral: true });
+  app.status = "accepted";
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("✅ Application Accepted").setColor("#00AA00").addFields({ name: "Applicant", value: app.username }, { name: "Position", value: app.position }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleApplicationsReject(target, appId){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const app = (departmentsDB.applications || []).find(a => a.id === appId);
+  if(!app) return target.reply?.({ content: "❌ Application not found.", ephemeral: true });
+  app.status = "rejected";
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("❌ Application Rejected").setColor("#FF6B6B").addFields({ name: "Applicant", value: app.username }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleHire(target, user, position){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!departmentsDB.hired) departmentsDB.hired = [];
+  departmentsDB.hired.push({ userId: user.id, username: user.username, position, hiredDate: new Date().toISOString() });
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("✅ User Hired").setColor("#00AA00").addFields({ name: "User", value: user.username }, { name: "Position", value: position }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// ✅ WHITELIST
+async function handleWhitelistAdd(target, user){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!departmentsDB.whitelist) departmentsDB.whitelist = [];
+  if(!departmentsDB.whitelist.includes(user.id)) departmentsDB.whitelist.push(user.id);
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("✅ Whitelisted").setColor("#00AA00").addFields({ name: "User", value: user.username }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleWhitelistRemove(target, user){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(departmentsDB.whitelist) departmentsDB.whitelist = departmentsDB.whitelist.filter(u => u !== user.id);
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("❌ Removed from Whitelist").setColor("#FF6B6B").addFields({ name: "User", value: user.username }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleWhitelistList(target){
+  const whitelist = departmentsDB.whitelist || [];
+  if(whitelist.length === 0) return target.reply?.({ content: "✅ No whitelist entries.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("✅ Whitelist").setColor("#5865F2").setDescription(`Total: ${whitelist.length}`);
+  whitelist.slice(0, 10).forEach((id, i) => embed.addFields({ name: `${i+1}. User ID`, value: id }));
+  embed.setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// 🚨 INCIDENTS
+async function handleIncident(target, type, description){
+  if(!departmentsDB.incidents) departmentsDB.incidents = [];
+  const incidentId = `INC-${Date.now()}`;
+  departmentsDB.incidents.push({ id: incidentId, type, description, reporter: target.member?.user.username, date: new Date().toISOString() });
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("🚨 Incident Logged").setColor("#FF6B6B").addFields({ name: "Type", value: type }, { name: "Description", value: description }, { name: "Incident ID", value: incidentId }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// 👮 DUTY STATUS
+async function handleDutyStatus(target, status){
+  if(!departmentsDB.dutystatus) departmentsDB.dutystatus = {};
+  departmentsDB.dutystatus[target.user.id] = { status: status === "on" ? "On Duty" : "Off Duty", time: new Date().toISOString() };
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle(status === "on" ? "👮 On Duty" : "👮 Off Duty").setColor(status === "on" ? "#00AA00" : "#FF6B6B").setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handlePatrol(target, zone){
+  if(!departmentsDB.patrols) departmentsDB.patrols = {};
+  departmentsDB.patrols[target.user.id] = { zone, assignedTime: new Date().toISOString() };
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("🗺️ Patrol Zone Assigned").setColor("#5865F2").addFields({ name: "Zone", value: zone }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
 // ===== PREFIX HANDLER =====
 client.on("messageCreate", async message=>{
   if(message.author.bot) return;
@@ -869,6 +1101,75 @@ client.on("interactionCreate", async interaction=>{
         if (sub === "audit") return handleAudit(interaction);
         if (sub === "backup") return handleBackup(interaction);
         if (sub === "restore") return handleRestore(interaction);
+    }
+
+    // Stats
+    if (commandName === "stats") {
+        if (sub === "personal") return handleStatsPersonal(interaction);
+        if (sub === "user") return handleStatsUser(interaction, options.getUser("user"));
+    }
+
+    // Leaderboard
+    if (commandName === "leaderboard") {
+        if (sub === "arrests") return handleLeaderboardArrests(interaction);
+        if (sub === "activity") return handleLeaderboardActivity(interaction);
+        if (sub === "shifts") return handleLeaderboardShifts(interaction);
+    }
+
+    // Reports
+    if (commandName === "reports") {
+        if (sub === "activity") return handleReportActivity(interaction, options.getString("period"));
+        if (sub === "summary") return handleReportSummary(interaction);
+    }
+
+    // Court
+    if (commandName === "court") {
+        if (sub === "file") return handleCourtFile(interaction, options.getUser("defendant"), options.getString("charges"));
+        if (sub === "list") return handleCourtList(interaction);
+    }
+
+    // Sentence
+    if (commandName === "sentence") {
+        return handleSentence(interaction, options.getUser("user"), options.getString("sentence"));
+    }
+
+    // Apply
+    if (commandName === "apply") {
+        return handleApply(interaction, options.getString("position"), options.getString("reason"));
+    }
+
+    // Applications
+    if (commandName === "applications") {
+        if (sub === "list") return handleApplicationsList(interaction);
+        if (sub === "accept") return handleApplicationsAccept(interaction, options.getString("appid"));
+        if (sub === "reject") return handleApplicationsReject(interaction, options.getString("appid"));
+    }
+
+    // Hire
+    if (commandName === "hire") {
+        return handleHire(interaction, options.getUser("user"), options.getString("position"));
+    }
+
+    // Whitelist
+    if (commandName === "whitelist") {
+        if (sub === "add") return handleWhitelistAdd(interaction, options.getUser("user"));
+        if (sub === "remove") return handleWhitelistRemove(interaction, options.getUser("user"));
+        if (sub === "list") return handleWhitelistList(interaction);
+    }
+
+    // Incident
+    if (commandName === "incident") {
+        return handleIncident(interaction, options.getString("type"), options.getString("description"));
+    }
+
+    // Duty Status
+    if (commandName === "dutystatus") {
+        return handleDutyStatus(interaction, options.getString("status"));
+    }
+
+    // Patrol
+    if (commandName === "patrol") {
+        return handlePatrol(interaction, options.getString("zone"));
     }
 
     return interaction.reply({ content: "✅ Command acknowledged!", ephemeral: true });
