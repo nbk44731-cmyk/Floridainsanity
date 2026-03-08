@@ -48,11 +48,10 @@ function hasAccess(member){ return member && (member.id===OWNER_ID || member.rol
 function generateID(){ return Date.now().toString(); }
 function getTime(){ return Date.now(); }
 
-async function postCommandNotification(interaction, commandName, embed){
+async function postPublic(interaction, embed){
   try {
     await interaction.channel.send({ embeds: [embed] });
-    await interaction.editReply({ content: "✅ Done", ephemeral: true });
-  } catch(e) { console.log("Notification failed"); }
+  } catch(e) { console.log("Failed to post"); }
 }
 
 // ===== READY =====
@@ -196,7 +195,7 @@ async function handleEmbedList(target){
     embed.addFields({ name: `${e.title || "Untitled"} (\`${id}\`)`, value: desc + (e.description && e.description.length > 100 ? "..." : ""), inline: false });
   });
   embed.setFooter({ text: entries.length > 10 ? `Showing 10 of ${entries.length}` : `Total: ${entries.length}` }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleEmbedAdd(target){
@@ -233,7 +232,7 @@ async function handleEmbedDelete(target, id){
   delete embedsDB[id];
   saveJSON("./embeds.json", embedsDB);
   const embed = new EmbedBuilder().setTitle("✅ Embed Deleted").setColor("#00AA00").addFields({ name: "Embed ID", value: `\`${id}\`` }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleEmbedPreview(target, id){
@@ -253,7 +252,7 @@ async function handleSessionStart(target,name){
   sessionsDB.active = { name, start: Date.now(), status: "OPEN" };
   saveJSON("./sessions.json", sessionsDB);
   const embed = new EmbedBuilder().setTitle("🎬 Session Started").setColor("#00AA00").addFields({ name: "Session Name", value: name }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleSessionEnd(target){ 
@@ -263,7 +262,7 @@ async function handleSessionEnd(target){
   delete sessionsDB.active;
   saveJSON("./sessions.json", sessionsDB);
   const embed = new EmbedBuilder().setTitle("⏹️ Session Ended").setColor("#FF6B6B").addFields({ name: "Session", value: name }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleSessionView(target){ 
@@ -271,7 +270,7 @@ async function handleSessionView(target){
   const s = sessionsDB.active;
   const duration = Math.floor((Date.now() - s.start) / 1000);
   const embed = new EmbedBuilder().setTitle("📊 Session Status").setColor("#5865F2").addFields({ name: "Name", value: s.name, inline: true }, { name: "Duration", value: `${duration}s`, inline: true }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleSessionVote(target, question) {
@@ -306,7 +305,7 @@ async function handleShiftStart(target,department){
   shiftsDB[target.member?.user.id] = { department: dept, start: Date.now(), total: 0 };
   saveJSON("./shifts.json", shiftsDB);
   const embed = new EmbedBuilder().setTitle("⏱️ Shift Started").setColor("#00AA00").addFields({ name: "Department", value: dept }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleShiftEnd(target){ 
@@ -317,14 +316,14 @@ async function handleShiftEnd(target){
   delete shift.start;
   saveJSON("./shifts.json", shiftsDB);
   const embed = new EmbedBuilder().setTitle("✅ Shift Ended").setColor("#00AA00").addFields({ name: "Duration", value: `${duration}s` }, { name: "Total", value: `${shift.total}s` }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleShiftView(target){ 
   const shift = shiftsDB[target.member?.user.id];
   if(!shift) return target.reply?.({ content: "❌ No shift data.", ephemeral: true });
   const embed = new EmbedBuilder().setTitle("📊 Shift Stats").setColor("#5865F2").addFields({ name: "Department", value: shift.department }, { name: "Total Time", value: `${shift.total || 0}s` }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 4️⃣ INFRACTIONS
@@ -348,8 +347,7 @@ async function handleInfractionAdd(target, options){
     { name: "🔖 Case ID", value: `\`${caseID}\`` },
     { name: "🔴 Appealable", value: appealable ? "✅ Yes" : "❌ No", inline: true }
   ).setTimestamp();
-  await target.deferReply({ ephemeral: true });
-  await postCommandNotification(target, "infraction add", embed);
+  await postPublic(target, embed);
 }
 
 async function handleInfractionHistory(target, user){
@@ -358,7 +356,7 @@ async function handleInfractionHistory(target, user){
   const embed = new EmbedBuilder().setTitle(`📜 Infraction History`).setColor("#FF6B6B");
   history.forEach(i => embed.addFields({ name: `${i.type} (${i.id})`, value: `**Reason:** ${i.reason}\n**Moderator:** ${i.moderator}\n**Date:** ${new Date(i.date).toLocaleDateString()}` }));
   embed.setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleInfractionRemove(target, caseID){
@@ -371,7 +369,7 @@ async function handleInfractionRemove(target, caseID){
   if(!found) return target.reply?.({ content: "❌ Infraction not found.", ephemeral: true });
   saveJSON("./infractions.json", infractionsDB);
   const embed = new EmbedBuilder().setTitle("✅ Infraction Removed").setColor("#00AA00").addFields({ name: "Case ID", value: `\`${caseID}\`` }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleInfractionList(target){
@@ -381,7 +379,7 @@ async function handleInfractionList(target){
   const embed = new EmbedBuilder().setTitle("📊 All Infractions").setColor("#FF6B6B").setDescription(`Total: ${all.length}`);
   all.slice(0, 10).forEach(i => embed.addFields({ name: `${i.type} (${i.id})`, value: `**Reason:** ${i.reason}\n**Moderator:** ${i.moderator}` }));
   embed.setFooter({ text: all.length > 10 ? `Showing 10 of ${all.length}` : `Total: ${all.length}` }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 5️⃣ DEPARTMENTS
@@ -418,7 +416,7 @@ async function handleBanGlobal(target,userID,appealable){
   }
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("🚫 Global Ban Issued").setColor("#FF6B6B").addFields({ name: "User ID", value: userID }, { name: "Status", value: "Globally Banned" }, { name: "🔴 Appealable", value: appealable ? "✅ Yes" : "❌ No" }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleBanDept(target,dept,userID){ 
@@ -427,7 +425,7 @@ async function handleBanDept(target,dept,userID){
   departmentsDB[dept] = departmentsDB[dept].filter(u => u !== userID);
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("🚫 Department Ban Issued").setColor("#FF6B6B").addFields({ name: "User ID", value: userID }, { name: "Department", value: dept }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 7️⃣ PROMOTIONS
@@ -437,7 +435,7 @@ async function handlePromote(target,userID,rank){
   departmentsDB.promotions[userID] = { rank, date: new Date().toISOString(), promotedBy: target.member?.user.username };
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("⬆️ User Promoted").setColor("#FFD700").addFields({ name: "User ID", value: userID }, { name: "New Rank", value: rank }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleDemote(target,userID,rank){ 
@@ -446,7 +444,7 @@ async function handleDemote(target,userID,rank){
   departmentsDB.promotions[userID] = { rank, date: new Date().toISOString(), demotedBy: target.member?.user.username };
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("⬇️ User Demoted").setColor("#FF6B6B").addFields({ name: "User ID", value: userID }, { name: "New Rank", value: rank }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 8️⃣ USER INFO
@@ -458,14 +456,14 @@ async function handleUserInfo(target, user){
     { name: "Created", value: new Date(targetUser.createdTimestamp).toLocaleDateString(), inline: true },
     { name: "Bot", value: targetUser.bot ? "Yes" : "No", inline: true }
   ).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleUserAvatar(target, user){
   const targetUser = user || target.member?.user;
   if(!targetUser) return target.reply?.({ content: "❌ User not found.", ephemeral: true });
   const embed = new EmbedBuilder().setTitle(`${targetUser.username}'s Avatar`).setColor("#5865F2").setImage(targetUser.displayAvatarURL({ size: 1024 })).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 9️⃣ SERVER INFO
@@ -480,7 +478,7 @@ async function handleServerInfo(target){
     { name: "Created", value: new Date(guild.createdTimestamp).toLocaleDateString(), inline: true },
     { name: "Boost Level", value: `Level ${guild.premiumTier}`, inline: true }
   ).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleServerStats(target){
@@ -494,7 +492,7 @@ async function handleServerStats(target){
     { name: "Emojis", value: guild.emojis.cache.size.toString(), inline: true },
     { name: "Stickers", value: guild.stickers.cache.size.toString(), inline: true }
   ).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 🔟 MODERATION
@@ -503,7 +501,7 @@ async function handlePurge(target, amount){
   try {
     const deleted = await target.channel.bulkDelete(Math.min(amount, 100));
     const embed = new EmbedBuilder().setTitle("🧹 Messages Purged").setColor("#00AA00").addFields({ name: "Deleted", value: deleted.size.toString() }).setTimestamp();
-    return target.reply?.({ embeds: [embed], ephemeral: true });
+    await postPublic(target, embed);
   } catch(e) {
     return target.reply?.({ content: "❌ Failed to purge messages.", ephemeral: true });
   }
@@ -514,7 +512,7 @@ async function handleSlowmode(target, seconds){
   try {
     await target.channel.setRateLimitPerUser(seconds);
     const embed = new EmbedBuilder().setTitle("⏱️ Slowmode Set").setColor("#00AA00").addFields({ name: "Duration", value: `${seconds}s` }).setTimestamp();
-    return target.reply?.({ embeds: [embed], ephemeral: true });
+    await postPublic(target, embed);
   } catch(e) {
     return target.reply?.({ content: "❌ Failed to set slowmode.", ephemeral: true });
   }
@@ -525,7 +523,7 @@ async function handleLockdown(target){
   try {
     await target.channel.permissionOverwrites.edit(target.guild.id, { SendMessages: false });
     const embed = new EmbedBuilder().setTitle("🔒 Channel Locked").setColor("#FF6B6B").setTimestamp();
-    return target.reply?.({ embeds: [embed], ephemeral: true });
+    await postPublic(target, embed);
   } catch(e) {
     return target.reply?.({ content: "❌ Failed to lockdown channel.", ephemeral: true });
   }
@@ -536,7 +534,7 @@ async function handleUnlock(target){
   try {
     await target.channel.permissionOverwrites.edit(target.guild.id, { SendMessages: null });
     const embed = new EmbedBuilder().setTitle("🔓 Channel Unlocked").setColor("#00AA00").setTimestamp();
-    return target.reply?.({ embeds: [embed], ephemeral: true });
+    await postPublic(target, embed);
   } catch(e) {
     return target.reply?.({ content: "❌ Failed to unlock channel.", ephemeral: true });
   }
@@ -549,7 +547,7 @@ async function handleArrest(target, user, reason){
   infractionsDB[user.id].push({ id: caseId, type: "arrest", reason, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
   saveJSON("./infractions.json", infractionsDB);
   const embed = new EmbedBuilder().setTitle("👮 Arrest Logged").setColor("#FF6B6B").addFields({ name: "Reason", value: reason }, { name: "Case ID", value: caseId }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleCharges(target, user, charges){
@@ -558,7 +556,7 @@ async function handleCharges(target, user, charges){
   infractionsDB[user.id].push({ id: caseId, type: "charges", charges, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
   saveJSON("./infractions.json", infractionsDB);
   const embed = new EmbedBuilder().setTitle("⚖️ Charges Logged").setColor("#FF6B6B").addFields({ name: "Charges", value: charges }, { name: "Case ID", value: caseId }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleWanted(target, user, reason){
@@ -568,7 +566,7 @@ async function handleWanted(target, user, reason){
     saveJSON("./departments.json", departmentsDB);
   }
   const embed = new EmbedBuilder().setTitle("🚨 Wanted List Updated").setColor("#FF6B6B").addFields({ name: "Reason", value: reason }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleTraffic(target, user, violation){
@@ -577,7 +575,7 @@ async function handleTraffic(target, user, violation){
   infractionsDB[user.id].push({ id: caseId, type: "traffic", violation, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
   saveJSON("./infractions.json", infractionsDB);
   const embed = new EmbedBuilder().setTitle("🚗 Traffic Citation Logged").setColor("#FFD700").addFields({ name: "Violation", value: violation }, { name: "Case ID", value: caseId }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleWarrant(target, user, reason){
@@ -586,7 +584,7 @@ async function handleWarrant(target, user, reason){
   infractionsDB[user.id].push({ id: caseId, type: "warrant", reason, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
   saveJSON("./infractions.json", infractionsDB);
   const embed = new EmbedBuilder().setTitle("📋 Warrant Issued").setColor("#FF6B6B").addFields({ name: "Reason", value: reason }, { name: "Case ID", value: caseId }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleLEOLogs(target){
@@ -598,7 +596,7 @@ async function handleLEOLogs(target){
   const embed = new EmbedBuilder().setTitle("📊 LEO Logs").setColor("#5865F2").setDescription(`Total: ${all.length}`);
   all.slice(0, 15).forEach(i => embed.addFields({ name: `${i.type.toUpperCase()} (${i.id})`, value: `**Date:** ${new Date(i.date).toLocaleDateString()}` }));
   embed.setFooter({ text: all.length > 15 ? `Showing 15 of ${all.length}` : `Total: ${all.length}` }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 📚 TRAINING
@@ -606,7 +604,7 @@ let currentTraining = {};
 async function handleTrainingStart(target, topic, instructor){
   currentTraining = { topic, instructor: instructor?.username || target.member?.user.username, students: [], startTime: new Date().toISOString() };
   const embed = new EmbedBuilder().setTitle("📚 Training Started").setColor("#00AA00").addFields({ name: "Topic", value: topic }, { name: "Instructor", value: currentTraining.instructor }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleTrainingEnd(target){
@@ -614,7 +612,7 @@ async function handleTrainingEnd(target){
   const duration = Math.round((Date.now() - new Date(currentTraining.startTime)) / 60000);
   const embed = new EmbedBuilder().setTitle("📚 Training Ended").setColor("#FF6B6B").addFields({ name: "Duration", value: `${duration} minutes` }, { name: "Students", value: currentTraining.students.length.toString() }).setTimestamp();
   currentTraining = {};
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleCertify(target, user, course){
@@ -623,7 +621,7 @@ async function handleCertify(target, user, course){
   departmentsDB.certifications[user.id].push({ course, date: new Date().toISOString(), certifiedBy: target.member?.user.username });
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("🎓 Certification Completed").setColor("#00AA00").addFields({ name: "Course", value: course }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 🛡️ ADMIN
@@ -649,7 +647,7 @@ async function handleAppeal(target, type, reason){
   departmentsDB.appeals.push({ id: appealId, userId: target.user.id, type, reason, status: "pending", date: new Date().toISOString() });
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("📝 Appeal Submitted").setColor("#FFD700").addFields({ name: "Type", value: type }, { name: "Appeal ID", value: appealId }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleConfig(target, setting, value){
@@ -658,13 +656,13 @@ async function handleConfig(target, setting, value){
   departmentsDB.config[setting] = value;
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("⚙️ Config Updated").setColor("#00AA00").addFields({ name: "Setting", value: setting }, { name: "Value", value: value }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleAudit(target){
   if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
   const embed = new EmbedBuilder().setTitle("📋 Audit Logs").setColor("#5865F2").addFields({ name: "Total Infractions", value: Object.values(infractionsDB).reduce((a, b) => a + b.length, 0).toString() }, { name: "Departments", value: Object.keys(departmentsDB).length.toString() }, { name: "Embeds", value: Object.keys(embeds).length.toString() }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleBackup(target){
@@ -672,13 +670,13 @@ async function handleBackup(target){
   const backup = { embeds, sessions: sessionDB, shifts: shiftsDB, infractions: infractionsDB, departments: departmentsDB, timestamp: new Date().toISOString() };
   saveJSON(`./backup-${Date.now()}.json`, backup);
   const embed = new EmbedBuilder().setTitle("💾 Backup Created").setColor("#00AA00").addFields({ name: "Status", value: "Backup successful" }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleRestore(target){
   if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
   const embed = new EmbedBuilder().setTitle("⚠️ Restore Request").setColor("#FFD700").addFields({ name: "Status", value: "Contact bot administrator to restore backup" }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 📊 STATS
@@ -688,7 +686,7 @@ async function handleStatsPersonal(target){
     { name: "Total Shifts", value: shiftsDB[userId]?.start ? "In Progress" : "0", inline: true },
     { name: "Hours Logged", value: Math.round((shiftsDB[userId]?.total || 0) / 3600).toString(), inline: true }
   ).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleStatsUser(target, user){
@@ -697,7 +695,7 @@ async function handleStatsUser(target, user){
     { name: "Arrests", value: (infractionsDB[user.id]?.filter(i => i.type === "Arrest").length || 0).toString(), inline: true },
     { name: "Infractions", value: (infractionsDB[user.id]?.length || 0).toString(), inline: true }
   ).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 🏆 LEADERBOARDS
@@ -710,7 +708,7 @@ async function handleLeaderboardArrests(target){
   const embed = new EmbedBuilder().setTitle("🏆 Top Arrests").setColor("#FFD700");
   sorted.forEach((entry, i) => embed.addFields({ name: `${i+1}. User ${entry[0]}`, value: `${entry[1]} arrests`, inline: true }));
   embed.setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleLeaderboardActivity(target){
@@ -722,7 +720,7 @@ async function handleLeaderboardActivity(target){
   const embed = new EmbedBuilder().setTitle("🏆 Most Active Users").setColor("#FFD700");
   sorted.forEach((entry, i) => embed.addFields({ name: `${i+1}. User ${entry[0]}`, value: `${entry[1]} records`, inline: true }));
   embed.setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleLeaderboardShifts(target){
@@ -734,7 +732,7 @@ async function handleLeaderboardShifts(target){
   const embed = new EmbedBuilder().setTitle("🏆 Most Hours").setColor("#FFD700");
   sorted.forEach((entry, i) => embed.addFields({ name: `${i+1}. User ${entry[0]}`, value: `${entry[1]} hours`, inline: true }));
   embed.setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 📝 REPORTS
@@ -743,7 +741,7 @@ async function handleReportActivity(target, period){
     { name: "Total Infractions", value: Object.values(infractionsDB).reduce((a, b) => a + b.length, 0).toString() },
     { name: "Unique Users", value: Object.keys(infractionsDB).length.toString() }
   ).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleReportSummary(target){
@@ -752,7 +750,7 @@ async function handleReportSummary(target){
     { name: "Departments", value: Object.keys(departmentsDB).length.toString() },
     { name: "Active Trainings", value: currentTraining.topic ? "1 ongoing" : "None" }
   ).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // ⚖️ COURT
@@ -762,7 +760,7 @@ async function handleCourtFile(target, defendant, charges){
   departmentsDB.cases.push({ id: caseId, defendant: defendant.id, charges, filed: new Date().toISOString(), status: "open" });
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("⚖️ Case Filed").setColor("#5865F2").addFields({ name: "Charges", value: charges }, { name: "Case ID", value: caseId }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleCourtList(target){
@@ -771,7 +769,7 @@ async function handleCourtList(target){
   const embed = new EmbedBuilder().setTitle("⚖️ Court Cases").setColor("#5865F2").setDescription(`Total: ${cases.length}`);
   cases.slice(0, 10).forEach(c => embed.addFields({ name: c.id, value: `**Status:** ${c.status}\n**Charges:** ${c.charges}` }));
   embed.setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleSentence(target, user, sentence){
@@ -780,7 +778,7 @@ async function handleSentence(target, user, sentence){
   infractionsDB[user.id].push({ id, type: "Sentence", sentence, date: new Date().toISOString() });
   saveJSON("./infractions.json", infractionsDB);
   const embed = new EmbedBuilder().setTitle("⚖️ Sentence Issued").setColor("#FF6B6B").addFields({ name: "Sentence", value: sentence }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 💼 HIRING
@@ -790,7 +788,7 @@ async function handleApply(target, position, reason){
   departmentsDB.applications.push({ id: appId, userId: target.user.id, username: target.user.username, position, reason, status: "pending", date: new Date().toISOString() });
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("💼 Application Submitted").setColor("#00AA00").addFields({ name: "Position", value: position }, { name: "App ID", value: appId }, { name: "Status", value: "Pending Review" }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleApplicationsList(target){
@@ -800,7 +798,7 @@ async function handleApplicationsList(target){
   const embed = new EmbedBuilder().setTitle("💼 Pending Applications").setColor("#5865F2");
   pending.slice(0, 10).forEach(a => embed.addFields({ name: a.id, value: `**User:** ${a.username}\n**Position:** ${a.position}` }));
   embed.setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleApplicationsAccept(target, appId){
@@ -810,7 +808,7 @@ async function handleApplicationsAccept(target, appId){
   app.status = "accepted";
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("✅ Application Accepted").setColor("#00AA00").addFields({ name: "Position", value: app.position }, { name: "App ID", value: appId }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleApplicationsReject(target, appId){
@@ -820,7 +818,7 @@ async function handleApplicationsReject(target, appId){
   app.status = "rejected";
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("❌ Application Rejected").setColor("#FF6B6B").addFields({ name: "App ID", value: appId }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleHire(target, user, position){
@@ -829,7 +827,7 @@ async function handleHire(target, user, position){
   departmentsDB.hired.push({ userId: user.id, username: user.username, position, hiredDate: new Date().toISOString() });
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("✅ User Hired").setColor("#00AA00").addFields({ name: "Position", value: position }, { name: "Status", value: "Hired" }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // ✅ WHITELIST
@@ -839,7 +837,7 @@ async function handleWhitelistAdd(target, user){
   if(!departmentsDB.whitelist.includes(user.id)) departmentsDB.whitelist.push(user.id);
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("✅ Added to Whitelist").setColor("#00AA00").addFields({ name: "Status", value: "Success" }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleWhitelistRemove(target, user){
@@ -847,7 +845,7 @@ async function handleWhitelistRemove(target, user){
   if(departmentsDB.whitelist) departmentsDB.whitelist = departmentsDB.whitelist.filter(u => u !== user.id);
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("❌ Removed from Whitelist").setColor("#FF6B6B").addFields({ name: "Status", value: "Removed" }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handleWhitelistList(target){
@@ -856,7 +854,7 @@ async function handleWhitelistList(target){
   const embed = new EmbedBuilder().setTitle("✅ Whitelist").setColor("#5865F2").setDescription(`Total: ${whitelist.length}`);
   whitelist.slice(0, 10).forEach((id, i) => embed.addFields({ name: `${i+1}. User ID`, value: id }));
   embed.setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 🚨 INCIDENTS
@@ -866,7 +864,7 @@ async function handleIncident(target, type, description){
   departmentsDB.incidents.push({ id: incidentId, type, description, reporter: target.member?.user.username, date: new Date().toISOString() });
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("🚨 Incident Logged").setColor("#FF6B6B").addFields({ name: "Type", value: type }, { name: "Description", value: description }, { name: "Incident ID", value: incidentId }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // 👮 DUTY STATUS
@@ -875,7 +873,7 @@ async function handleDutyStatus(target, status){
   departmentsDB.dutystatus[target.user.id] = { status: status === "on" ? "On Duty" : "Off Duty", time: new Date().toISOString() };
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle(status === "on" ? "👮 On Duty" : "👮 Off Duty").setColor(status === "on" ? "#00AA00" : "#FF6B6B").setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 async function handlePatrol(target, zone){
@@ -883,7 +881,7 @@ async function handlePatrol(target, zone){
   departmentsDB.patrols[target.user.id] = { zone, assignedTime: new Date().toISOString() };
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("🗺️ Patrol Zone Assigned").setColor("#5865F2").addFields({ name: "Zone", value: zone }).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await postPublic(target, embed);
 }
 
 // ===== PREFIX HANDLER =====
