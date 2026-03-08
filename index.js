@@ -135,19 +135,25 @@ async function registerSlashCommands(){
 
 // 1️⃣ EMBEDS (Like Discohook/Embeds13)
 async function handleEmbedList(target){
-  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
-  const embeds = Object.entries(embedsDB).map(([id,e]) => new EmbedBuilder().setTitle(e.title || "Untitled").setDescription(`**ID:** \`${id}\`\n**Title:** ${e.title || "None"}\n**Description:** ${e.description ? e.description.substring(0,50) + "..." : "None"}`).setColor(e.color || "#0099ff"));
-  if(embeds.length === 0) return target.reply?.({ content: "No embeds created yet.", ephemeral: true });
-  return target.reply?.({ embeds: embeds.slice(0, 10), ephemeral: true });
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const entries = Object.entries(embedsDB);
+  if(entries.length === 0) return target.reply?.({ content: "✅ No embeds created yet. Use `/embed create` to get started!", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("📋 Saved Embeds").setColor("#5865F2").setDescription(`Total embeds: ${entries.length}`);
+  entries.slice(0, 10).forEach(([id,e]) => {
+    const desc = (e.description || "No description").substring(0, 100);
+    embed.addFields({ name: `${e.title || "Untitled"} (\`${id}\`)`, value: desc + (e.description && e.description.length > 100 ? "..." : ""), inline: false });
+  });
+  embed.setFooter({ text: entries.length > 10 ? `Showing 10 of ${entries.length}` : `Total: ${entries.length}` }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
 }
 
 async function handleEmbedAdd(target){
   if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
   const modal = new ModalBuilder().setCustomId("embed_create").setTitle("Create New Embed");
   modal.addComponents(
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("title").setLabel("Title").setStyle(TextInputStyle.Short).setMaxLength(256)),
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("description").setLabel("Description").setStyle(TextInputStyle.Paragraph).setMaxLength(4096)),
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("color").setLabel("Color (hex: #FFFFFF)").setStyle(TextInputStyle.Short).setMaxLength(7).setRequired(false)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("title").setLabel("Title").setStyle(TextInputStyle.Short).setMaxLength(256).setRequired(true)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("description").setLabel("Description").setStyle(TextInputStyle.Paragraph).setMaxLength(4000).setRequired(true)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("color").setLabel("Color (hex: #0099ff)").setStyle(TextInputStyle.Short).setMaxLength(7).setRequired(false)),
     new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("footer").setLabel("Footer Text").setStyle(TextInputStyle.Short).setMaxLength(256).setRequired(false)),
     new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("image").setLabel("Image URL").setStyle(TextInputStyle.Short).setRequired(false))
   );
@@ -160,72 +166,118 @@ async function handleEmbedEdit(target, id){
   const e = embedsDB[id];
   const modal = new ModalBuilder().setCustomId(`embed_edit_${id}`).setTitle("Edit Embed");
   modal.addComponents(
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("title").setLabel("Title").setStyle(TextInputStyle.Short).setMaxLength(256).setValue(e.title || "")),
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("description").setLabel("Description").setStyle(TextInputStyle.Paragraph).setMaxLength(4096).setValue(e.description || "")),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("title").setLabel("Title").setStyle(TextInputStyle.Short).setMaxLength(256).setValue(e.title || "").setRequired(true)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("description").setLabel("Description").setStyle(TextInputStyle.Paragraph).setMaxLength(4000).setValue(e.description || "").setRequired(true)),
     new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("color").setLabel("Color (hex)").setStyle(TextInputStyle.Short).setMaxLength(7).setValue(e.color || "#0099ff").setRequired(false)),
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("footer").setLabel("Footer").setStyle(TextInputStyle.Short).setValue(e.footer || "").setRequired(false)),
+    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("footer").setLabel("Footer").setStyle(TextInputStyle.Short).setMaxLength(256).setValue(e.footer || "").setRequired(false)),
     new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("image").setLabel("Image URL").setStyle(TextInputStyle.Short).setValue(e.image || "").setRequired(false))
   );
   return target.showModal(modal);
 }
 
 async function handleEmbedDelete(target, id){
-  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
-  if(!embedsDB[id]) return target.reply?.({ content: "Embed not found.", ephemeral: true });
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!embedsDB[id]) return target.reply?.({ content: "❌ Embed not found.", ephemeral: true });
   delete embedsDB[id];
   saveJSON("./embeds.json", embedsDB);
-  return target.reply?.("Embed deleted ✅");
+  const embed = new EmbedBuilder().setTitle("✅ Embed Deleted").setColor("#00AA00").addFields({ name: "Embed ID", value: `\`${id}\`` }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
 }
 
 async function handleEmbedPreview(target, id){
-  if(!embedsDB[id]) return target.reply?.({ content: "Embed not found.", ephemeral: true });
+  if(!embedsDB[id]) return target.reply?.({ content: "❌ Embed not found.", ephemeral: true });
   const e = embedsDB[id];
   const embed = new EmbedBuilder().setTitle(e.title).setDescription(e.description).setColor(e.color || "#0099ff");
   if(e.footer) embed.setFooter({ text: e.footer });
   if(e.image) embed.setImage(e.image);
   if(e.thumbnail) embed.setThumbnail(e.thumbnail);
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  const previewInfo = new EmbedBuilder().setTitle("📋 Embed Preview").setColor("#5865F2").addFields({ name: "ID", value: `\`${id}\`` }).setTimestamp();
+  return target.reply?.({ embeds: [previewInfo, embed], ephemeral: true });
 }
 
 // 2️⃣ SESSIONS
-async function handleSessionStart(target,name){ /* start session logic */ }
-async function handleSessionEnd(target){ /* end session logic */ }
-async function handleSessionView(target){ /* show session stats logic */ }
+async function handleSessionStart(target,name){ 
+  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  sessionsDB.active = { name, start: Date.now(), status: "OPEN" };
+  saveJSON("./sessions.json", sessionsDB);
+  const embed = new EmbedBuilder().setTitle("🎬 Session Started").setColor("#00AA00").addFields({ name: "Session Name", value: name }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleSessionEnd(target){ 
+  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!sessionsDB.active) return target.reply?.({ content: "❌ No active session.", ephemeral: true });
+  const name = sessionsDB.active.name;
+  delete sessionsDB.active;
+  saveJSON("./sessions.json", sessionsDB);
+  const embed = new EmbedBuilder().setTitle("⏹️ Session Ended").setColor("#FF6B6B").addFields({ name: "Session", value: name }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleSessionView(target){ 
+  if(!sessionsDB.active) return target.reply?.({ content: "❌ No active session.", ephemeral: true });
+  const s = sessionsDB.active;
+  const duration = Math.floor((Date.now() - s.start) / 1000);
+  const embed = new EmbedBuilder().setTitle("📊 Session Status").setColor("#5865F2").addFields({ name: "Name", value: s.name, inline: true }, { name: "Duration", value: `${duration}s`, inline: true }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
 async function handleSessionVote(target, question) {
-  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
+  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
 
   const embed = new EmbedBuilder()
-    .setTitle("Session Vote")
+    .setTitle("🗳️ Session Vote")
     .setDescription(question)
     .setColor("#5865F2")
     .addFields(
-      { name: "Yes", value: "0", inline: true },
-      { name: "No", value: "0", inline: true }
+      { name: "✅ Yes", value: "0", inline: true },
+      { name: "❌ No", value: "0", inline: true }
     )
     .setTimestamp();
 
   const row = new ActionRowBuilder()
     .addComponents(
-      new ButtonBuilder().setCustomId("session_vote_yes").setLabel("Yes").setStyle(ButtonStyle.Success),
-      new ButtonBuilder().setCustomId("session_vote_no").setLabel("No").setStyle(ButtonStyle.Danger)
+      new ButtonBuilder().setCustomId("session_vote_yes").setLabel("✅ Yes").setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId("session_vote_no").setLabel("❌ No").setStyle(ButtonStyle.Danger)
     );
 
   const msg = await target.reply({ embeds: [embed], components: [row], fetchReply: true });
   
-  // Store vote data
   if (!sessionsDB.votes) sessionsDB.votes = {};
   sessionsDB.votes[msg.id] = { question, yes: [], no: [] };
   saveJSON("./sessions.json", sessionsDB);
 }
 
 // 3️⃣ SHIFTS
-async function handleShiftStart(target,department){ /* start shift logic */ }
-async function handleShiftEnd(target){ /* end shift logic */ }
-async function handleShiftView(target){ /* view shift logic */ }
+async function handleShiftStart(target,department){ 
+  const dept = department || "General";
+  shiftsDB[target.member?.user.id] = { department: dept, start: Date.now(), total: 0 };
+  saveJSON("./shifts.json", shiftsDB);
+  const embed = new EmbedBuilder().setTitle("⏱️ Shift Started").setColor("#00AA00").addFields({ name: "Department", value: dept }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleShiftEnd(target){ 
+  const shift = shiftsDB[target.member?.user.id];
+  if(!shift || !shift.start) return target.reply?.({ content: "❌ No active shift.", ephemeral: true });
+  const duration = Math.floor((Date.now() - shift.start) / 1000);
+  shift.total += duration;
+  delete shift.start;
+  saveJSON("./shifts.json", shiftsDB);
+  const embed = new EmbedBuilder().setTitle("✅ Shift Ended").setColor("#00AA00").addFields({ name: "Duration", value: `${duration}s` }, { name: "Total", value: `${shift.total}s` }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleShiftView(target){ 
+  const shift = shiftsDB[target.member?.user.id];
+  if(!shift) return target.reply?.({ content: "❌ No shift data.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("📊 Shift Stats").setColor("#5865F2").addFields({ name: "Department", value: shift.department }, { name: "Total Time", value: `${shift.total || 0}s` }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
 
 // 4️⃣ INFRACTIONS
 async function handleInfractionAdd(target, options){
-  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
   const user = options.getUser("user");
   const type = options.getString("type");
   const reason = options.getString("reason");
@@ -237,45 +289,71 @@ async function handleInfractionAdd(target, options){
   infractionsDB[user.id].push({ id: caseID, type: typeNames[type], reason, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
   saveJSON("./infractions.json", infractionsDB);
   
-  const embed = new EmbedBuilder().setTitle("Infraction Added").setColor("#FF6B6B").addFields(
-    { name: "User", value: user.tag, inline: true },
-    { name: "Type", value: typeNames[type], inline: true },
-    { name: "Reason", value: reason },
-    { name: "Case ID", value: caseID }
-  );
-  return target.reply?.({ embeds: [embed] });
+  const embed = new EmbedBuilder().setTitle("⚠️ Infraction Issued").setColor("#FF6B6B").setThumbnail(user.displayAvatarURL()).addFields(
+    { name: "👤 User", value: user.tag, inline: true },
+    { name: "📋 Type", value: typeNames[type], inline: true },
+    { name: "📝 Reason", value: reason, inline: false },
+    { name: "🔖 Case ID", value: `\`${caseID}\`` }
+  ).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
 }
 
 async function handleInfractionHistory(target, user){
   const history = infractionsDB[user.id] || [];
-  if(history.length === 0) return target.reply?.({ content: `No infractions for ${user.tag}`, ephemeral: true });
-  const embed = new EmbedBuilder().setTitle(`${user.tag} - Infraction History`).setColor("#FF6B6B");
-  history.forEach(i => embed.addFields({ name: `${i.type} (${i.id})`, value: `**Reason:** ${i.reason}\n**Mod:** ${i.moderator}\n**Date:** ${i.date}` }));
+  if(history.length === 0) return target.reply?.({ content: `✅ ${user.tag} has no infractions.`, ephemeral: true });
+  const embed = new EmbedBuilder().setTitle(`📜 ${user.tag} - Infraction History`).setColor("#FF6B6B").setThumbnail(user.displayAvatarURL());
+  history.forEach(i => embed.addFields({ name: `${i.type} (${i.id})`, value: `**Reason:** ${i.reason}\n**Moderator:** ${i.moderator}\n**Date:** ${new Date(i.date).toLocaleDateString()}` }));
+  embed.setTimestamp();
   return target.reply?.({ embeds: [embed], ephemeral: true });
 }
 
 async function handleInfractionRemove(target, caseID){
-  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "No access.", ephemeral: true });
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  let found = false;
   for(const userId in infractionsDB) {
+    if(infractionsDB[userId].some(i => i.id === caseID)) found = true;
     infractionsDB[userId] = infractionsDB[userId].filter(i => i.id !== caseID);
   }
+  if(!found) return target.reply?.({ content: "❌ Infraction not found.", ephemeral: true });
   saveJSON("./infractions.json", infractionsDB);
-  return target.reply?.("Infraction removed ✅");
+  const embed = new EmbedBuilder().setTitle("✅ Infraction Removed").setColor("#00AA00").addFields({ name: "Case ID", value: `\`${caseID}\`` }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
 }
 
 async function handleInfractionList(target){
   const all = [];
   for(const userId in infractionsDB) all.push(...infractionsDB[userId]);
-  if(all.length === 0) return target.reply?.({ content: "No infractions.", ephemeral: true });
-  const embed = new EmbedBuilder().setTitle("All Infractions").setColor("#FF6B6B");
-  all.slice(0, 10).forEach(i => embed.addFields({ name: `${i.type} (${i.id})`, value: `${i.reason}` }));
+  if(all.length === 0) return target.reply?.({ content: "✅ No infractions recorded.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("📊 All Infractions").setColor("#FF6B6B").setDescription(`Total: ${all.length}`);
+  all.slice(0, 10).forEach(i => embed.addFields({ name: `${i.type} (${i.id})`, value: `**Reason:** ${i.reason}\n**Moderator:** ${i.moderator}` }));
+  embed.setFooter({ text: all.length > 10 ? `Showing 10 of ${all.length}` : `Total: ${all.length}` }).setTimestamp();
   return target.reply?.({ embeds: [embed], ephemeral: true });
 }
 
 // 5️⃣ DEPARTMENTS
-async function handleDeptAdd(target,name){ departmentsDB[name]=[]; saveJSON("./departments.json",departmentsDB); await target.reply?.("Added ✅"); }
-async function handleDeptAssign(target,dept,userID){ if(!departmentsDB[dept]) return target.reply?.("No such dept"); departmentsDB[dept].push(userID); saveJSON("./departments.json",departmentsDB); await target.reply?.("Assigned ✅"); }
-async function handleDeptList(target){ const list=Object.entries(departmentsDB).map(([d,users])=>`${d}: ${users.join(", ")||"none"}`).join("\n"); await target.reply?.({content:list,ephemeral:true}); }
+async function handleDeptAdd(target,name){ 
+  departmentsDB[name]=[]; 
+  saveJSON("./departments.json",departmentsDB); 
+  const embed = new EmbedBuilder().setTitle("✅ Department Created").setColor("#00AA00").addFields({ name: "Department Name", value: name }).setTimestamp();
+  await target.reply?.({ embeds: [embed], ephemeral: true }); 
+}
+
+async function handleDeptAssign(target,dept,userID){ 
+  if(!departmentsDB[dept]) return target.reply?.({ content: "❌ Department not found.", ephemeral: true });
+  if(!departmentsDB[dept].includes(userID)) departmentsDB[dept].push(userID); 
+  saveJSON("./departments.json",departmentsDB); 
+  const embed = new EmbedBuilder().setTitle("✅ User Assigned").setColor("#00AA00").addFields({ name: "Department", value: dept }, { name: "User ID", value: userID }).setTimestamp();
+  await target.reply?.({ embeds: [embed], ephemeral: true }); 
+}
+
+async function handleDeptList(target){ 
+  const entries = Object.entries(departmentsDB);
+  if(entries.length === 0) return target.reply?.({ content: "✅ No departments created yet.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("🏢 All Departments").setColor("#5865F2");
+  entries.forEach(([d,users]) => embed.addFields({ name: d, value: `Members: ${users.length}` }));
+  embed.setFooter({ text: `Total: ${entries.length}` }).setTimestamp();
+  await target.reply?.({ embeds: [embed], ephemeral: true }); 
+}
 
 // 6️⃣ BANS
 async function handleBanGlobal(target,userID){ /* global ban logic */ }
@@ -325,7 +403,7 @@ client.on("interactionCreate", async interaction=>{
   if(interaction.isModalSubmit()){
     const { customId, fields, member } = interaction;
     if(customId === "embed_create"){
-      if(!hasAccess(member)) return interaction.reply({ content: "No access.", ephemeral: true });
+      if(!hasAccess(member)) return interaction.reply({ content: "❌ No access.", ephemeral: true });
       const id = generateID();
       const title = fields.getTextInputValue("title");
       const description = fields.getTextInputValue("description");
@@ -340,13 +418,14 @@ client.on("interactionCreate", async interaction=>{
       if(footer) embed.setFooter({ text: footer });
       if(image) embed.setImage(image);
       
-      return interaction.reply({ content: `✅ Embed created with ID: \`${id}\``, embeds: [embed] });
+      const successEmbed = new EmbedBuilder().setTitle("✅ Embed Created").setColor("#00AA00").addFields({ name: "Embed ID", value: `\`${id}\`` }).setTimestamp();
+      return interaction.reply({ embeds: [successEmbed, embed], ephemeral: true });
     }
     
     if(customId.startsWith("embed_edit_")){
-      if(!hasAccess(member)) return interaction.reply({ content: "No access.", ephemeral: true });
+      if(!hasAccess(member)) return interaction.reply({ content: "❌ No access.", ephemeral: true });
       const id = customId.split("_")[2];
-      if(!embedsDB[id]) return interaction.reply({ content: "Embed not found.", ephemeral: true });
+      if(!embedsDB[id]) return interaction.reply({ content: "❌ Embed not found.", ephemeral: true });
       
       embedsDB[id].title = fields.getTextInputValue("title");
       embedsDB[id].description = fields.getTextInputValue("description");
@@ -355,7 +434,12 @@ client.on("interactionCreate", async interaction=>{
       embedsDB[id].image = fields.getTextInputValue("image");
       saveJSON("./embeds.json", embedsDB);
       
-      return interaction.reply(`✅ Embed \`${id}\` updated!`);
+      const embed = new EmbedBuilder().setTitle(embedsDB[id].title).setDescription(embedsDB[id].description).setColor(embedsDB[id].color);
+      if(embedsDB[id].footer) embed.setFooter({ text: embedsDB[id].footer });
+      if(embedsDB[id].image) embed.setImage(embedsDB[id].image);
+      
+      const successEmbed = new EmbedBuilder().setTitle("✅ Embed Updated").setColor("#00AA00").addFields({ name: "Embed ID", value: `\`${id}\`` }).setTimestamp();
+      return interaction.reply({ embeds: [successEmbed, embed], ephemeral: true });
     }
   }
 
