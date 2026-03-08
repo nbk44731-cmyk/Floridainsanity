@@ -48,6 +48,13 @@ function hasAccess(member){ return member && (member.id===OWNER_ID || member.rol
 function generateID(){ return Date.now().toString(); }
 function getTime(){ return Date.now(); }
 
+async function postCommandNotification(interaction, commandName, embed){
+  try {
+    const notify = new EmbedBuilder().setDescription(`**Someone used /** \`${commandName}\``).setColor("#808080").setTimestamp();
+    await interaction.channel.send({ embeds: [notify, embed] });
+  } catch(e) { console.log("Notification failed"); }
+}
+
 // ===== READY =====
 client.once("clientReady", async client=>{
   console.log(`Logged in as ${client.user.tag}`);
@@ -341,7 +348,8 @@ async function handleInfractionAdd(target, options){
     { name: "🔖 Case ID", value: `\`${caseID}\`` },
     { name: "🔴 Appealable", value: appealable ? "✅ Yes" : "❌ No", inline: true }
   ).setTimestamp();
-  return target.reply?.({ embeds: [embed], ephemeral: true });
+  await target.deferReply({ ephemeral: true });
+  await postCommandNotification(target, "infraction add", embed);
 }
 
 async function handleInfractionHistory(target, user){
