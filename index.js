@@ -109,6 +109,26 @@ async function registerSlashCommands(){
     new SlashCommandBuilder().setName("server").setDescription("Server info commands")
       .addSubcommand(s=>s.setName("info").setDescription("Get server info"))
       .addSubcommand(s=>s.setName("stats").setDescription("Get server stats")),
+    new SlashCommandBuilder().setName("leo").setDescription("Law Enforcement logging")
+      .addSubcommand(s=>s.setName("arrest").setDescription("Log an arrest").addUserOption(o=>o.setName("user").setDescription("User arrested").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
+      .addSubcommand(s=>s.setName("charges").setDescription("Add charges").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("charges").setDescription("Charges").setRequired(true)))
+      .addSubcommand(s=>s.setName("wanted").setDescription("Add to wanted list").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
+      .addSubcommand(s=>s.setName("traffic").setDescription("Log traffic citation").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("violation").setDescription("Violation").setRequired(true)))
+      .addSubcommand(s=>s.setName("warrant").setDescription("Issue warrant").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
+      .addSubcommand(s=>s.setName("logs").setDescription("View arrest logs")),
+    new SlashCommandBuilder().setName("training").setDescription("Training session commands")
+      .addSubcommand(s=>s.setName("start").setDescription("Start training session").addStringOption(o=>o.setName("topic").setDescription("Training topic").setRequired(true)).addUserOption(o=>o.setName("instructor").setDescription("Instructor").setRequired(false)))
+      .addSubcommand(s=>s.setName("end").setDescription("End training session"))
+      .addSubcommand(s=>s.setName("add-student").setDescription("Add student to training").addUserOption(o=>o.setName("user").setDescription("Student").setRequired(true)))
+      .addSubcommand(s=>s.setName("remove-student").setDescription("Remove student from training").addUserOption(o=>o.setName("user").setDescription("Student").setRequired(true)))
+      .addSubcommand(s=>s.setName("status").setDescription("View training status"))
+      .addSubcommand(s=>s.setName("certify").setDescription("Certify student completion").addUserOption(o=>o.setName("user").setDescription("Student").setRequired(true)).addStringOption(o=>o.setName("course").setDescription("Course name").setRequired(true))),
+    new SlashCommandBuilder().setName("admin").setDescription("Administrative commands")
+      .addSubcommand(s=>s.setName("appeal").setDescription("Submit appeal").addStringOption(o=>o.setName("type").setDescription("Appeal type").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
+      .addSubcommand(s=>s.setName("config").setDescription("Server configuration").addStringOption(o=>o.setName("setting").setDescription("Setting").setRequired(true)).addStringOption(o=>o.setName("value").setDescription("Value").setRequired(true)))
+      .addSubcommand(s=>s.setName("audit").setDescription("View audit logs"))
+      .addSubcommand(s=>s.setName("backup").setDescription("Create data backup"))
+      .addSubcommand(s=>s.setName("restore").setDescription("Restore from backup")),
     new SlashCommandBuilder().setName("ping").setDescription("Check bot latency"),
     new SlashCommandBuilder().setName("help").setDescription("Show all commands"),
     new SlashCommandBuilder().setName("shutdown").setDescription("Shutdown the bot")
@@ -487,6 +507,153 @@ async function handleUnlock(target){
   }
 }
 
+// 🚔 LEO LOGGING
+async function handleArrest(target, user, reason){
+  if(!infractionsDB[user.id]) infractionsDB[user.id] = [];
+  const caseId = `ARREST-${Date.now()}`;
+  infractionsDB[user.id].push({ id: caseId, type: "arrest", reason, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
+  saveJSON("./infractions.json", infractionsDB);
+  const embed = new EmbedBuilder().setTitle("👮 Arrest Logged").setColor("#FF6B6B").addFields({ name: "User", value: `${user.username}` }, { name: "Reason", value: reason }, { name: "Case ID", value: caseId }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleCharges(target, user, charges){
+  if(!infractionsDB[user.id]) infractionsDB[user.id] = [];
+  const caseId = `CHARGES-${Date.now()}`;
+  infractionsDB[user.id].push({ id: caseId, type: "charges", charges, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
+  saveJSON("./infractions.json", infractionsDB);
+  const embed = new EmbedBuilder().setTitle("⚖️ Charges Logged").setColor("#FF6B6B").addFields({ name: "User", value: user.username }, { name: "Charges", value: charges }, { name: "Case ID", value: caseId }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleWanted(target, user, reason){
+  if(!departmentsDB.wanted) departmentsDB.wanted = [];
+  if(!departmentsDB.wanted.find(w => w.userId === user.id)) {
+    departmentsDB.wanted.push({ userId: user.id, username: user.username, reason, date: new Date().toISOString() });
+    saveJSON("./departments.json", departmentsDB);
+  }
+  const embed = new EmbedBuilder().setTitle("🚨 Wanted List Updated").setColor("#FF6B6B").addFields({ name: "User", value: user.username }, { name: "Reason", value: reason }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleTraffic(target, user, violation){
+  if(!infractionsDB[user.id]) infractionsDB[user.id] = [];
+  const caseId = `TRAFFIC-${Date.now()}`;
+  infractionsDB[user.id].push({ id: caseId, type: "traffic", violation, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
+  saveJSON("./infractions.json", infractionsDB);
+  const embed = new EmbedBuilder().setTitle("🚗 Traffic Citation Logged").setColor("#FFD700").addFields({ name: "User", value: user.username }, { name: "Violation", value: violation }, { name: "Case ID", value: caseId }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleWarrant(target, user, reason){
+  if(!infractionsDB[user.id]) infractionsDB[user.id] = [];
+  const caseId = `WARRANT-${Date.now()}`;
+  infractionsDB[user.id].push({ id: caseId, type: "warrant", reason, moderator: target.member?.user.username || "System", date: new Date().toISOString() });
+  saveJSON("./infractions.json", infractionsDB);
+  const embed = new EmbedBuilder().setTitle("📋 Warrant Issued").setColor("#FF6B6B").addFields({ name: "User", value: user.username }, { name: "Reason", value: reason }, { name: "Case ID", value: caseId }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleLEOLogs(target){
+  const all = [];
+  for(const userId in infractionsDB) {
+    all.push(...infractionsDB[userId].filter(i => ["arrest","charges","traffic","warrant"].includes(i.type)));
+  }
+  if(all.length === 0) return target.reply?.({ content: "✅ No logs recorded.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("📊 LEO Logs").setColor("#5865F2").setDescription(`Total: ${all.length}`);
+  all.slice(0, 15).forEach(i => embed.addFields({ name: `${i.type.toUpperCase()} (${i.id})`, value: `**Date:** ${new Date(i.date).toLocaleDateString()}` }));
+  embed.setFooter({ text: all.length > 15 ? `Showing 15 of ${all.length}` : `Total: ${all.length}` }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// 📚 TRAINING
+let currentTraining = {};
+async function handleTrainingStart(target, topic, instructor){
+  currentTraining = { topic, instructor: instructor?.username || target.member?.user.username, students: [], startTime: new Date().toISOString() };
+  const embed = new EmbedBuilder().setTitle("📚 Training Started").setColor("#00AA00").addFields({ name: "Topic", value: topic }, { name: "Instructor", value: currentTraining.instructor }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleTrainingEnd(target){
+  if(!currentTraining.topic) return target.reply?.({ content: "❌ No active training session.", ephemeral: true });
+  const duration = Math.round((Date.now() - new Date(currentTraining.startTime)) / 60000);
+  const embed = new EmbedBuilder().setTitle("📚 Training Ended").setColor("#FF6B6B").addFields({ name: "Duration", value: `${duration} minutes` }, { name: "Students", value: currentTraining.students.length.toString() }).setTimestamp();
+  currentTraining = {};
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleAddStudent(target, user){
+  if(!currentTraining.topic) return target.reply?.({ content: "❌ No active training session.", ephemeral: true });
+  if(!currentTraining.students.includes(user.id)) currentTraining.students.push(user.id);
+  const embed = new EmbedBuilder().setTitle("✅ Student Added").setColor("#00AA00").addFields({ name: "Student", value: user.username }, { name: "Training", value: currentTraining.topic }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleRemoveStudent(target, user){
+  if(!currentTraining.topic) return target.reply?.({ content: "❌ No active training session.", ephemeral: true });
+  currentTraining.students = currentTraining.students.filter(s => s !== user.id);
+  const embed = new EmbedBuilder().setTitle("✅ Student Removed").setColor("#FF6B6B").addFields({ name: "Student", value: user.username }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleTrainingStatus(target){
+  if(!currentTraining.topic) return target.reply?.({ content: "❌ No active training session.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("📚 Training Status").setColor("#5865F2").addFields(
+    { name: "Topic", value: currentTraining.topic },
+    { name: "Instructor", value: currentTraining.instructor },
+    { name: "Students", value: currentTraining.students.length.toString() }
+  ).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleCertify(target, user, course){
+  if(!departmentsDB.certifications) departmentsDB.certifications = {};
+  if(!departmentsDB.certifications[user.id]) departmentsDB.certifications[user.id] = [];
+  departmentsDB.certifications[user.id].push({ course, date: new Date().toISOString(), certifiedBy: target.member?.user.username });
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("🎓 Student Certified").setColor("#00AA00").addFields({ name: "Student", value: user.username }, { name: "Course", value: course }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+// 🛡️ ADMIN
+async function handleAppeal(target, type, reason){
+  if(!departmentsDB.appeals) departmentsDB.appeals = [];
+  const appealId = `APPEAL-${Date.now()}`;
+  departmentsDB.appeals.push({ id: appealId, userId: target.user.id, type, reason, status: "pending", date: new Date().toISOString() });
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("📝 Appeal Submitted").setColor("#FFD700").addFields({ name: "Type", value: type }, { name: "Appeal ID", value: appealId }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleConfig(target, setting, value){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!departmentsDB.config) departmentsDB.config = {};
+  departmentsDB.config[setting] = value;
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("⚙️ Config Updated").setColor("#00AA00").addFields({ name: "Setting", value: setting }, { name: "Value", value: value }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleAudit(target){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("📋 Audit Logs").setColor("#5865F2").addFields({ name: "Total Infractions", value: Object.values(infractionsDB).reduce((a, b) => a + b.length, 0).toString() }, { name: "Departments", value: Object.keys(departmentsDB).length.toString() }, { name: "Embeds", value: Object.keys(embeds).length.toString() }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleBackup(target){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const backup = { embeds, sessions: sessionDB, shifts: shiftsDB, infractions: infractionsDB, departments: departmentsDB, timestamp: new Date().toISOString() };
+  saveJSON(`./backup-${Date.now()}.json`, backup);
+  const embed = new EmbedBuilder().setTitle("💾 Backup Created").setColor("#00AA00").addFields({ name: "Status", value: "Backup successful" }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
+async function handleRestore(target){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("⚠️ Restore Request").setColor("#FFD700").addFields({ name: "Status", value: "Contact bot administrator to restore backup" }).setTimestamp();
+  return target.reply?.({ embeds: [embed], ephemeral: true });
+}
+
 // ===== PREFIX HANDLER =====
 client.on("messageCreate", async message=>{
   if(message.author.bot) return;
@@ -683,6 +850,35 @@ client.on("interactionCreate", async interaction=>{
     // Global Ban
     if (commandName === "globalban") {
         return handleBanGlobal(interaction, options.getUser("user").id);
+    }
+
+    // LEO Logging
+    if (commandName === "leo") {
+        if (sub === "arrest") return handleArrest(interaction, options.getUser("user"), options.getString("reason"));
+        if (sub === "charges") return handleCharges(interaction, options.getUser("user"), options.getString("charges"));
+        if (sub === "wanted") return handleWanted(interaction, options.getUser("user"), options.getString("reason"));
+        if (sub === "traffic") return handleTraffic(interaction, options.getUser("user"), options.getString("violation"));
+        if (sub === "warrant") return handleWarrant(interaction, options.getUser("user"), options.getString("reason"));
+        if (sub === "logs") return handleLEOLogs(interaction);
+    }
+
+    // Training
+    if (commandName === "training") {
+        if (sub === "start") return handleTrainingStart(interaction, options.getString("topic"), options.getUser("instructor"));
+        if (sub === "end") return handleTrainingEnd(interaction);
+        if (sub === "add-student") return handleAddStudent(interaction, options.getUser("user"));
+        if (sub === "remove-student") return handleRemoveStudent(interaction, options.getUser("user"));
+        if (sub === "status") return handleTrainingStatus(interaction);
+        if (sub === "certify") return handleCertify(interaction, options.getUser("user"), options.getString("course"));
+    }
+
+    // Admin
+    if (commandName === "admin") {
+        if (sub === "appeal") return handleAppeal(interaction, options.getString("type"), options.getString("reason"));
+        if (sub === "config") return handleConfig(interaction, options.getString("setting"), options.getString("value"));
+        if (sub === "audit") return handleAudit(interaction);
+        if (sub === "backup") return handleBackup(interaction);
+        if (sub === "restore") return handleRestore(interaction);
     }
 
     return interaction.reply({ content: "✅ Command acknowledged!", ephemeral: true });
