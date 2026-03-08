@@ -48,9 +48,10 @@ function hasAccess(member){ return member && (member.id===OWNER_ID || member.rol
 function generateID(){ return Date.now().toString(); }
 function getTime(){ return Date.now(); }
 
-async function postPublic(interaction, embed){
+async function postPublic(interaction, embed, targetChannel){
   try {
-    await interaction.channel.send({ embeds: [embed] });
+    const channel = targetChannel || interaction.channel;
+    await channel.send({ embeds: [embed] });
   } catch(e) { console.log("Failed to post"); }
 }
 
@@ -82,13 +83,13 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("removerole").setDescription("Remove role from department").addStringOption(o=>o.setName("name").setDescription("Department name").setRequired(true)).addRoleOption(o=>o.setName("role").setDescription("Role").setRequired(true)))
       .addSubcommand(s=>s.setName("members").setDescription("List department members").addStringOption(o=>o.setName("name").setDescription("Department name").setRequired(true))),
     new SlashCommandBuilder().setName("session").setDescription("Session commands")
-      .addSubcommand(s=>s.setName("start").setDescription("Start a session").addStringOption(o=>o.setName("name").setDescription("Session name").setRequired(true)))
-      .addSubcommand(s=>s.setName("end").setDescription("End the session"))
-      .addSubcommand(s=>s.setName("pause").setDescription("Pause the session"))
-      .addSubcommand(s=>s.setName("resume").setDescription("Resume the session"))
-      .addSubcommand(s=>s.setName("view").setDescription("View session status"))
-      .addSubcommand(s=>s.setName("announce").setDescription("Announce the session").addStringOption(o=>o.setName("message").setDescription("Announcement").setRequired(true)))
-      .addSubcommand(s=>s.setName("vote").setDescription("Start a session vote").addStringOption(o=>o.setName("question").setDescription("The question to vote on").setRequired(true))),
+      .addSubcommand(s=>s.setName("start").setDescription("Start a session").addStringOption(o=>o.setName("name").setDescription("Session name").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("end").setDescription("End the session").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("pause").setDescription("Pause the session").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("resume").setDescription("Resume the session").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("view").setDescription("View session status").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("announce").setDescription("Announce the session").addStringOption(o=>o.setName("message").setDescription("Announcement").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("vote").setDescription("Start a session vote").addStringOption(o=>o.setName("question").setDescription("The question to vote on").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false))),
     new SlashCommandBuilder().setName("shift").setDescription("Shift commands")
       .addSubcommand(s=>s.setName("start").setDescription("Start your shift").addStringOption(o=>o.setName("department").setDescription("Department").setRequired(false)))
       .addSubcommand(s=>s.setName("end").setDescription("End your shift"))
@@ -99,10 +100,10 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("demote").setDescription("Demote a user").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("rank").setDescription("Rank").setRequired(true)))
       .addSubcommand(s=>s.setName("list").setDescription("List all ranks")),
     new SlashCommandBuilder().setName("infraction").setDescription("Infraction commands")
-      .addSubcommand(s=>s.setName("add").setDescription("Add an infraction").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("type").setDescription("Type").addChoices({name:"Under Investigation",value:"investigation"},{name:"Termination",value:"termination"},{name:"Suspension",value:"suspension"},{name:"Strike",value:"strike"},{name:"Warning",value:"warning"},{name:"Activity Notice",value:"activity"}).setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)).addBooleanOption(o=>o.setName("appealable").setDescription("Allow appeal").setRequired(true)))
-      .addSubcommand(s=>s.setName("history").setDescription("View user infraction history").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)))
-      .addSubcommand(s=>s.setName("remove").setDescription("Remove an infraction").addStringOption(o=>o.setName("caseid").setDescription("Case ID").setRequired(true)))
-      .addSubcommand(s=>s.setName("list").setDescription("List all infractions")),
+      .addSubcommand(s=>s.setName("add").setDescription("Add an infraction").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("type").setDescription("Type").addChoices({name:"Under Investigation",value:"investigation"},{name:"Termination",value:"termination"},{name:"Suspension",value:"suspension"},{name:"Strike",value:"strike"},{name:"Warning",value:"warning"},{name:"Activity Notice",value:"activity"}).setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)).addBooleanOption(o=>o.setName("appealable").setDescription("Allow appeal").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("history").setDescription("View user infraction history").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("remove").setDescription("Remove an infraction").addStringOption(o=>o.setName("caseid").setDescription("Case ID").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("list").setDescription("List all infractions").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false))),
     new SlashCommandBuilder().setName("globalban").setDescription("Globally ban a user").addUserOption(o=>o.setName("user").setDescription("User to ban").setRequired(true)).addBooleanOption(o=>o.setName("appealable").setDescription("Allow appeal").setRequired(true)),
     new SlashCommandBuilder().setName("moderation").setDescription("Moderation commands")
       .addSubcommand(s=>s.setName("purge").setDescription("Purge messages").addIntegerOption(o=>o.setName("amount").setDescription("Amount").setRequired(true)))
@@ -116,12 +117,12 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("info").setDescription("Get server info"))
       .addSubcommand(s=>s.setName("stats").setDescription("Get server stats")),
     new SlashCommandBuilder().setName("leo").setDescription("Law Enforcement logging")
-      .addSubcommand(s=>s.setName("arrest").setDescription("Log an arrest").addUserOption(o=>o.setName("user").setDescription("User arrested").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
-      .addSubcommand(s=>s.setName("charges").setDescription("Add charges").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("charges").setDescription("Charges").setRequired(true)))
-      .addSubcommand(s=>s.setName("wanted").setDescription("Add to wanted list").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
-      .addSubcommand(s=>s.setName("traffic").setDescription("Log traffic citation").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("violation").setDescription("Violation").setRequired(true)))
-      .addSubcommand(s=>s.setName("warrant").setDescription("Issue warrant").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
-      .addSubcommand(s=>s.setName("logs").setDescription("View arrest logs")),
+      .addSubcommand(s=>s.setName("arrest").setDescription("Log an arrest").addUserOption(o=>o.setName("user").setDescription("User arrested").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("charges").setDescription("Add charges").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("charges").setDescription("Charges").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("wanted").setDescription("Add to wanted list").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("traffic").setDescription("Log traffic citation").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("violation").setDescription("Violation").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("warrant").setDescription("Issue warrant").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("logs").setDescription("View arrest logs").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false))),
     new SlashCommandBuilder().setName("training").setDescription("Training session commands")
       .addSubcommand(s=>s.setName("start").setDescription("Start training session").addStringOption(o=>o.setName("topic").setDescription("Training topic").setRequired(true)).addUserOption(o=>o.setName("instructor").setDescription("Instructor").setRequired(false)))
       .addSubcommand(s=>s.setName("end").setDescription("End training session"))
@@ -347,16 +348,18 @@ async function handleInfractionAdd(target, options){
     { name: "🔖 Case ID", value: `\`${caseID}\`` },
     { name: "🔴 Appealable", value: appealable ? "✅ Yes" : "❌ No", inline: true }
   ).setTimestamp();
-  await postPublic(target, embed);
+  const channel = options?.getChannel("channel");
+  await postPublic(target, embed, channel);
 }
 
-async function handleInfractionHistory(target, user){
+async function handleInfractionHistory(target, user, options){
   const history = infractionsDB[user.id] || [];
   if(history.length === 0) return target.reply?.({ content: `✅ No infractions recorded.`, ephemeral: true });
   const embed = new EmbedBuilder().setTitle(`📜 Infraction History`).setColor("#FF6B6B");
   history.forEach(i => embed.addFields({ name: `${i.type} (${i.id})`, value: `**Reason:** ${i.reason}\n**Moderator:** ${i.moderator}\n**Date:** ${new Date(i.date).toLocaleDateString()}` }));
   embed.setTimestamp();
-  await postPublic(target, embed);
+  const channel = options?.getChannel("channel");
+  await postPublic(target, embed, channel);
 }
 
 async function handleInfractionRemove(target, caseID){
@@ -1052,9 +1055,9 @@ client.on("interactionCreate", async interaction=>{
     // Infraction
     if (commandName === "infraction") {
         if (sub === "add") return handleInfractionAdd(interaction, options);
-        if (sub === "history") return handleInfractionHistory(interaction, options.getUser("user"));
-        if (sub === "remove") return handleInfractionRemove(interaction, options.getString("caseid"));
-        if (sub === "list") return handleInfractionList(interaction);
+        if (sub === "history") return handleInfractionHistory(interaction, options.getUser("user"), options);
+        if (sub === "remove") return handleInfractionRemove(interaction, options.getString("caseid"), options);
+        if (sub === "list") return handleInfractionList(interaction, options);
         return interaction.reply({ content: `Subcommand ${sub} not implemented.`, ephemeral: true });
     }
 
