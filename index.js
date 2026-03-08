@@ -50,8 +50,8 @@ function getTime(){ return Date.now(); }
 
 async function postCommandNotification(interaction, commandName, embed){
   try {
-    const notify = new EmbedBuilder().setDescription(`**Someone used /** \`${commandName}\``).setColor("#808080").setTimestamp();
-    await interaction.channel.send({ embeds: [notify, embed] });
+    await interaction.channel.send({ embeds: [embed] });
+    await interaction.editReply({ content: "✅ Done", ephemeral: true });
   } catch(e) { console.log("Notification failed"); }
 }
 
