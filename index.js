@@ -40,6 +40,12 @@ let sessionsDB = loadJSON("./sessions.json");
 let shiftsDB = loadJSON("./shifts.json");
 let infractionsDB = loadJSON("./infractions.json");
 let departmentsDB = loadJSON("./departments.json");
+let loaDB = loadJSON("./loa.json");
+let boloDB = loadJSON("./bolo.json");
+let reportsDB = loadJSON("./reports.json");
+let notesDB = loadJSON("./notes.json");
+let tagsDB = loadJSON("./tags.json");
+let afkDB = loadJSON("./afk.json");
 
 // ===== ACCESS CONTROL =====
 function hasAccess(member){ return member && (member.id===OWNER_ID || member.roles.cache.has(MANAGER_ROLE_ID)); }
@@ -56,6 +62,9 @@ async function postPublic(interaction, embed){
       if(selected) channel = selected;
     } catch(e) {}
     await channel.send({ embeds: [embed] });
+    if(interaction.isRepliable && interaction.isRepliable() && !interaction.replied && !interaction.deferred){
+      await interaction.reply({ content: "✅", ephemeral: true }).catch(()=>{});
+    }
   } catch(e) { console.log("Failed to post"); }
 }
 
@@ -164,6 +173,32 @@ async function registerSlashCommands(){
     new SlashCommandBuilder().setName("incident").setDescription("Log incident").addStringOption(o=>o.setName("type").setDescription("Incident type").setRequired(true)).addStringOption(o=>o.setName("description").setDescription("Description").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)),
     new SlashCommandBuilder().setName("dutystatus").setDescription("Toggle duty status").addStringOption(o=>o.setName("status").setDescription("On or Off").addChoices({name:"On Duty",value:"on"},{name:"Off Duty",value:"off"}).setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)),
     new SlashCommandBuilder().setName("patrol").setDescription("Assign patrol zone").addStringOption(o=>o.setName("zone").setDescription("Zone name").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)),
+    new SlashCommandBuilder().setName("loa").setDescription("Leave of Absence")
+      .addSubcommand(s=>s.setName("request").setDescription("Request LOA").addStringOption(o=>o.setName("start").setDescription("Start date").setRequired(true)).addStringOption(o=>o.setName("end").setDescription("End date").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("approve").setDescription("Approve LOA").addStringOption(o=>o.setName("loaid").setDescription("LOA ID").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("deny").setDescription("Deny LOA").addStringOption(o=>o.setName("loaid").setDescription("LOA ID").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Denial reason").setRequired(false)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("list").setDescription("List all LOAs").addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("cancel").setDescription("Cancel your LOA").addStringOption(o=>o.setName("loaid").setDescription("LOA ID").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false))),
+    new SlashCommandBuilder().setName("resignation").setDescription("Submit resignation").addStringOption(o=>o.setName("reason").setDescription("Reason for resignation").setRequired(true)).addStringOption(o=>o.setName("department").setDescription("Department").setRequired(false)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)),
+    new SlashCommandBuilder().setName("bolo").setDescription("Be On the Lookout")
+      .addSubcommand(s=>s.setName("create").setDescription("Create a BOLO").addStringOption(o=>o.setName("suspect").setDescription("Suspect description").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason/details").setRequired(true)).addStringOption(o=>o.setName("vehicle").setDescription("Vehicle description").setRequired(false)).addStringOption(o=>o.setName("location").setDescription("Last known location").setRequired(false)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("cancel").setDescription("Cancel a BOLO").addStringOption(o=>o.setName("boloid").setDescription("BOLO ID").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("list").setDescription("List active BOLOs").addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false))),
+    new SlashCommandBuilder().setName("report").setDescription("File a detailed report")
+      .addSubcommand(s=>s.setName("create").setDescription("Create a report").addStringOption(o=>o.setName("type").setDescription("Report type").addChoices({name:"Arrest Report",value:"arrest"},{name:"Incident Report",value:"incident"},{name:"Use of Force",value:"force"},{name:"Pursuit Report",value:"pursuit"},{name:"General Report",value:"general"}).setRequired(true)).addStringOption(o=>o.setName("description").setDescription("Report details").setRequired(true)).addUserOption(o=>o.setName("involved").setDescription("Involved user").setRequired(false)).addStringOption(o=>o.setName("location").setDescription("Location").setRequired(false)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("view").setDescription("View a report").addStringOption(o=>o.setName("reportid").setDescription("Report ID").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("list").setDescription("List all reports").addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false))),
+    new SlashCommandBuilder().setName("notes").setDescription("Staff notes on users")
+      .addSubcommand(s=>s.setName("add").setDescription("Add a note").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("note").setDescription("Note content").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("view").setDescription("View notes on a user").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("remove").setDescription("Remove a note").addStringOption(o=>o.setName("noteid").setDescription("Note ID").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false))),
+    new SlashCommandBuilder().setName("tag").setDescription("Reusable text snippets")
+      .addSubcommand(s=>s.setName("create").setDescription("Create a tag").addStringOption(o=>o.setName("name").setDescription("Tag name").setRequired(true)).addStringOption(o=>o.setName("content").setDescription("Tag content").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("use").setDescription("Use a tag").addStringOption(o=>o.setName("name").setDescription("Tag name").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("delete").setDescription("Delete a tag").addStringOption(o=>o.setName("name").setDescription("Tag name").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("list").setDescription("List all tags").addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false))),
+    new SlashCommandBuilder().setName("afk").setDescription("Set AFK status").addStringOption(o=>o.setName("reason").setDescription("AFK reason").setRequired(false)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)),
+    new SlashCommandBuilder().setName("remindme").setDescription("Set a reminder").addStringOption(o=>o.setName("time").setDescription("Time (e.g. 10m, 1h, 2h30m)").setRequired(true)).addStringOption(o=>o.setName("message").setDescription("Reminder message").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)),
     new SlashCommandBuilder().setName("ping").setDescription("Check bot latency").addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)),
     new SlashCommandBuilder().setName("help").setDescription("Show all commands").addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)),
     new SlashCommandBuilder().setName("shutdown").setDescription("Shutdown the bot")
@@ -974,6 +1009,268 @@ client.on("messageCreate", async message=>{
   }
 });
 
+// ===== LOA HANDLERS =====
+async function handleLOARequest(target, start, end, reason){
+  const loaId = "LOA-" + generateID();
+  const userId = target.member?.user.id || target.user?.id || "unknown";
+  if(!loaDB.requests) loaDB.requests = [];
+  loaDB.requests.push({ id: loaId, userId, start, end, reason, status: "pending", date: new Date().toISOString() });
+  saveJSON("./loa.json", loaDB);
+  const embed = new EmbedBuilder().setTitle("📋 LOA Request Submitted").setColor("#FFA500")
+    .addFields({ name: "LOA ID", value: `\`${loaId}\`` }, { name: "Start", value: start, inline: true }, { name: "End", value: end, inline: true }, { name: "Reason", value: reason }, { name: "Status", value: "⏳ Pending" }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleLOAApprove(target, loaId){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!loaDB.requests) loaDB.requests = [];
+  const loa = loaDB.requests.find(l => l.id === loaId);
+  if(!loa) return target.reply?.({ content: "❌ LOA not found.", ephemeral: true });
+  loa.status = "approved";
+  saveJSON("./loa.json", loaDB);
+  const embed = new EmbedBuilder().setTitle("✅ LOA Approved").setColor("#00AA00")
+    .addFields({ name: "LOA ID", value: `\`${loaId}\`` }, { name: "Start", value: loa.start, inline: true }, { name: "End", value: loa.end, inline: true }, { name: "Status", value: "✅ Approved" }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleLOADeny(target, loaId, reason){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!loaDB.requests) loaDB.requests = [];
+  const loa = loaDB.requests.find(l => l.id === loaId);
+  if(!loa) return target.reply?.({ content: "❌ LOA not found.", ephemeral: true });
+  loa.status = "denied";
+  loa.denyReason = reason || "No reason provided";
+  saveJSON("./loa.json", loaDB);
+  const embed = new EmbedBuilder().setTitle("❌ LOA Denied").setColor("#FF6B6B")
+    .addFields({ name: "LOA ID", value: `\`${loaId}\`` }, { name: "Reason", value: loa.denyReason }, { name: "Status", value: "❌ Denied" }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleLOAList(target){
+  if(!loaDB.requests || loaDB.requests.length === 0) return target.reply?.({ content: "✅ No LOA requests.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("📋 Leave of Absence Requests").setColor("#5865F2");
+  loaDB.requests.slice(-10).forEach(l => {
+    const statusIcon = l.status === "approved" ? "✅" : l.status === "denied" ? "❌" : "⏳";
+    embed.addFields({ name: `${statusIcon} ${l.id}`, value: `**Start:** ${l.start} | **End:** ${l.end}\n**Reason:** ${l.reason}\n**Status:** ${l.status}` });
+  });
+  embed.setFooter({ text: `Total: ${loaDB.requests.length}` }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleLOACancel(target, loaId){
+  if(!loaDB.requests) loaDB.requests = [];
+  const idx = loaDB.requests.findIndex(l => l.id === loaId);
+  if(idx === -1) return target.reply?.({ content: "❌ LOA not found.", ephemeral: true });
+  const loa = loaDB.requests[idx];
+  const requesterId = target.member?.user.id || target.user?.id || "unknown";
+  if(loa.userId !== requesterId && !(target.member && hasAccess(target.member))) return target.reply?.({ content: "❌ You can only cancel your own LOA.", ephemeral: true });
+  loaDB.requests.splice(idx, 1);
+  saveJSON("./loa.json", loaDB);
+  const embed = new EmbedBuilder().setTitle("🗑️ LOA Cancelled").setColor("#FF6B6B").addFields({ name: "LOA ID", value: `\`${loaId}\`` }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+// ===== RESIGNATION HANDLER =====
+async function handleResignation(target, reason, department){
+  const resignId = "RES-" + generateID();
+  const userId = target.member?.user.id || target.user?.id || "unknown";
+  if(!loaDB.resignations) loaDB.resignations = [];
+  loaDB.resignations.push({ id: resignId, userId, reason, department: department || "N/A", date: new Date().toISOString() });
+  saveJSON("./loa.json", loaDB);
+  const embed = new EmbedBuilder().setTitle("📝 Resignation Submitted").setColor("#FF6B6B")
+    .addFields({ name: "Resignation ID", value: `\`${resignId}\`` }, { name: "Department", value: department || "N/A", inline: true }, { name: "Reason", value: reason }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+// ===== BOLO HANDLERS =====
+async function handleBOLOCreate(target, suspect, reason, vehicle, location){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const boloId = "BOLO-" + generateID();
+  if(!boloDB.active) boloDB.active = [];
+  boloDB.active.push({ id: boloId, suspect, reason, vehicle: vehicle || "N/A", location: location || "Unknown", issuedBy: target.member?.user.id || "unknown", date: new Date().toISOString(), status: "active" });
+  saveJSON("./bolo.json", boloDB);
+  const embed = new EmbedBuilder().setTitle("🚨 BOLO ISSUED").setColor("#FF0000")
+    .addFields({ name: "BOLO ID", value: `\`${boloId}\`` }, { name: "🔍 Suspect", value: suspect }, { name: "📝 Reason", value: reason }, { name: "🚗 Vehicle", value: vehicle || "N/A", inline: true }, { name: "📍 Last Known Location", value: location || "Unknown", inline: true }, { name: "Status", value: "🔴 ACTIVE" }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleBOLOCancel(target, boloId){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!boloDB.active) boloDB.active = [];
+  const bolo = boloDB.active.find(b => b.id === boloId);
+  if(!bolo) return target.reply?.({ content: "❌ BOLO not found.", ephemeral: true });
+  bolo.status = "cancelled";
+  saveJSON("./bolo.json", boloDB);
+  const embed = new EmbedBuilder().setTitle("✅ BOLO Cancelled").setColor("#00AA00")
+    .addFields({ name: "BOLO ID", value: `\`${boloId}\`` }, { name: "Suspect", value: bolo.suspect }, { name: "Status", value: "🟢 CANCELLED" }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleBOLOList(target){
+  if(!boloDB.active || boloDB.active.length === 0) return target.reply?.({ content: "✅ No active BOLOs.", ephemeral: true });
+  const activeBOLOs = boloDB.active.filter(b => b.status === "active");
+  if(activeBOLOs.length === 0) return target.reply?.({ content: "✅ No active BOLOs.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("🚨 Active BOLOs").setColor("#FF0000");
+  activeBOLOs.slice(-10).forEach(b => {
+    embed.addFields({ name: `🔴 ${b.id}`, value: `**Suspect:** ${b.suspect}\n**Reason:** ${b.reason}\n**Vehicle:** ${b.vehicle}\n**Location:** ${b.location}` });
+  });
+  embed.setFooter({ text: `Active: ${activeBOLOs.length}` }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+// ===== REPORT HANDLERS =====
+async function handleReportCreate(target, type, description, involved, location){
+  const reportId = "RPT-" + generateID();
+  const typeNames = { arrest: "Arrest Report", incident: "Incident Report", force: "Use of Force", pursuit: "Pursuit Report", general: "General Report" };
+  if(!reportsDB.logs) reportsDB.logs = [];
+  reportsDB.logs.push({ id: reportId, type: typeNames[type] || type, description, involved: involved?.id || "N/A", location: location || "N/A", filedBy: target.member?.user.id || "unknown", date: new Date().toISOString() });
+  saveJSON("./reports.json", reportsDB);
+  const embed = new EmbedBuilder().setTitle(`📄 ${typeNames[type] || type}`).setColor("#5865F2")
+    .addFields({ name: "Report ID", value: `\`${reportId}\`` }, { name: "Type", value: typeNames[type] || type, inline: true }, { name: "📍 Location", value: location || "N/A", inline: true }, { name: "📝 Description", value: description }).setTimestamp();
+  if(involved) embed.addFields({ name: "Involved User ID", value: involved.id });
+  await postPublic(target, embed);
+}
+
+async function handleReportView(target, reportId){
+  if(!reportsDB.logs) reportsDB.logs = [];
+  const report = reportsDB.logs.find(r => r.id === reportId);
+  if(!report) return target.reply?.({ content: "❌ Report not found.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle(`📄 ${report.type}`).setColor("#5865F2")
+    .addFields({ name: "Report ID", value: `\`${report.id}\`` }, { name: "Type", value: report.type, inline: true }, { name: "Location", value: report.location, inline: true }, { name: "Description", value: report.description }, { name: "Date", value: new Date(report.date).toLocaleString() }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleReportList(target){
+  if(!reportsDB.logs || reportsDB.logs.length === 0) return target.reply?.({ content: "✅ No reports filed.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("📄 All Reports").setColor("#5865F2");
+  reportsDB.logs.slice(-10).forEach(r => {
+    embed.addFields({ name: `${r.id} — ${r.type}`, value: `${r.description.substring(0, 80)}...\n**Date:** ${new Date(r.date).toLocaleDateString()}` });
+  });
+  embed.setFooter({ text: `Total: ${reportsDB.logs.length}` }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+// ===== NOTES HANDLERS =====
+async function handleNotesAdd(target, user, note){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const noteId = "NOTE-" + generateID();
+  if(!notesDB[user.id]) notesDB[user.id] = [];
+  notesDB[user.id].push({ id: noteId, note, addedBy: target.member?.user.id || "unknown", date: new Date().toISOString() });
+  saveJSON("./notes.json", notesDB);
+  const embed = new EmbedBuilder().setTitle("📝 Note Added").setColor("#00AA00")
+    .addFields({ name: "Note ID", value: `\`${noteId}\`` }, { name: "Content", value: note }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleNotesView(target, user){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const notes = notesDB[user.id];
+  if(!notes || notes.length === 0) return target.reply?.({ content: "✅ No notes for this user.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("📝 Staff Notes").setColor("#5865F2");
+  notes.slice(-20).forEach(n => embed.addFields({ name: `${n.id}`, value: `${n.note}\n**Date:** ${new Date(n.date).toLocaleDateString()}` }));
+  embed.setFooter({ text: notes.length > 20 ? `Showing 20 of ${notes.length}` : `Total: ${notes.length}` }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleNotesRemove(target, noteId){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  let found = false;
+  for(const userId in notesDB) {
+    if(Array.isArray(notesDB[userId]) && notesDB[userId].some(n => n.id === noteId)) {
+      notesDB[userId] = notesDB[userId].filter(n => n.id !== noteId);
+      found = true;
+      break;
+    }
+  }
+  if(!found) return target.reply?.({ content: "❌ Note not found.", ephemeral: true });
+  saveJSON("./notes.json", notesDB);
+  const embed = new EmbedBuilder().setTitle("🗑️ Note Removed").setColor("#00AA00").addFields({ name: "Note ID", value: `\`${noteId}\`` }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+// ===== TAG HANDLERS =====
+async function handleTagCreate(target, name, content){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(tagsDB[name]) return target.reply?.({ content: "❌ Tag already exists.", ephemeral: true });
+  tagsDB[name] = { content, createdBy: target.member?.user.id || "unknown", date: new Date().toISOString() };
+  saveJSON("./tags.json", tagsDB);
+  const embed = new EmbedBuilder().setTitle("✅ Tag Created").setColor("#00AA00").addFields({ name: "Tag Name", value: `\`${name}\`` }, { name: "Content", value: content }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleTagUse(target, name){
+  if(!tagsDB[name]) return target.reply?.({ content: "❌ Tag not found.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle(`📌 ${name}`).setDescription(tagsDB[name].content).setColor("#5865F2").setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleTagDelete(target, name){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!tagsDB[name]) return target.reply?.({ content: "❌ Tag not found.", ephemeral: true });
+  delete tagsDB[name];
+  saveJSON("./tags.json", tagsDB);
+  const embed = new EmbedBuilder().setTitle("🗑️ Tag Deleted").setColor("#00AA00").addFields({ name: "Tag Name", value: `\`${name}\`` }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleTagList(target){
+  const tagNames = Object.keys(tagsDB);
+  if(tagNames.length === 0) return target.reply?.({ content: "✅ No tags created.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("📌 All Tags").setColor("#5865F2").setDescription(tagNames.map(t => `\`${t}\``).join(", ")).setFooter({ text: `Total: ${tagNames.length}` }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+// ===== AFK HANDLER =====
+async function handleAFK(target, reason){
+  const userId = target.member?.user.id || target.user?.id || "unknown";
+  afkDB[userId] = { reason: reason || "AFK", date: Date.now() };
+  saveJSON("./afk.json", afkDB);
+  const embed = new EmbedBuilder().setTitle("💤 AFK Set").setColor("#808080").addFields({ name: "Reason", value: reason || "AFK" }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+// ===== REMIND ME HANDLER =====
+function parseTimeString(str){
+  let ms = 0;
+  const hours = str.match(/(\d+)\s*h/i);
+  const minutes = str.match(/(\d+)\s*m/i);
+  const seconds = str.match(/(\d+)\s*s/i);
+  if(hours) ms += parseInt(hours[1]) * 3600000;
+  if(minutes) ms += parseInt(minutes[1]) * 60000;
+  if(seconds) ms += parseInt(seconds[1]) * 1000;
+  return ms;
+}
+
+async function handleRemindMe(target, timeStr, message){
+  const ms = parseTimeString(timeStr);
+  if(ms <= 0) return target.reply?.({ content: "❌ Invalid time format. Use e.g. 10m, 1h, 2h30m", ephemeral: true });
+  if(ms > 86400000) return target.reply?.({ content: "❌ Maximum reminder time is 24 hours.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle("⏰ Reminder Set").setColor("#00AA00").addFields({ name: "Time", value: timeStr }, { name: "Message", value: message }).setTimestamp();
+  await postPublic(target, embed);
+  const channel = target.channel;
+  try {
+    const selected = target.options?.getChannel("channel");
+    if(selected) { setTimeout(()=>{ const reminderEmbed = new EmbedBuilder().setTitle("⏰ Reminder!").setColor("#FFD700").setDescription(message).setTimestamp(); selected.send({ embeds: [reminderEmbed] }); }, ms); }
+    else { setTimeout(()=>{ const reminderEmbed = new EmbedBuilder().setTitle("⏰ Reminder!").setColor("#FFD700").setDescription(message).setTimestamp(); channel.send({ embeds: [reminderEmbed] }); }, ms); }
+  } catch(e) { setTimeout(()=>{ const reminderEmbed = new EmbedBuilder().setTitle("⏰ Reminder!").setColor("#FFD700").setDescription(message).setTimestamp(); channel.send({ embeds: [reminderEmbed] }); }, ms); }
+}
+
+// ===== AFK AUTO-REMOVE ON MESSAGE =====
+client.on("messageCreate", async msg => {
+  if(msg.author.bot) return;
+  if(afkDB[msg.author.id]){
+    delete afkDB[msg.author.id];
+    saveJSON("./afk.json", afkDB);
+    const embed = new EmbedBuilder().setTitle("👋 Welcome Back!").setDescription("Your AFK status has been removed.").setColor("#00AA00").setTimestamp();
+    try { await msg.channel.send({ embeds: [embed] }); } catch(e) {}
+  }
+  const mentioned = msg.mentions.users.first();
+  if(mentioned && afkDB[mentioned.id]){
+    const embed = new EmbedBuilder().setTitle("💤 User is AFK").setDescription(`**Reason:** ${afkDB[mentioned.id].reason}`).setColor("#808080").setTimestamp();
+    try { await msg.channel.send({ embeds: [embed] }); } catch(e) {}
+  }
+});
+
 // ===== INTERACTION HANDLER (SLASH + BUTTONS + MODALS) =====
 client.on("interactionCreate", async interaction=>{
   // Modal submission handler
@@ -1257,6 +1554,59 @@ client.on("interactionCreate", async interaction=>{
     // Patrol
     if (commandName === "patrol") {
         return handlePatrol(interaction, options.getString("zone"));
+    }
+
+    // LOA
+    if (commandName === "loa") {
+        if (sub === "request") return handleLOARequest(interaction, options.getString("start"), options.getString("end"), options.getString("reason"));
+        if (sub === "approve") return handleLOAApprove(interaction, options.getString("loaid"));
+        if (sub === "deny") return handleLOADeny(interaction, options.getString("loaid"), options.getString("reason"));
+        if (sub === "list") return handleLOAList(interaction);
+        if (sub === "cancel") return handleLOACancel(interaction, options.getString("loaid"));
+    }
+
+    // Resignation
+    if (commandName === "resignation") {
+        return handleResignation(interaction, options.getString("reason"), options.getString("department"));
+    }
+
+    // BOLO
+    if (commandName === "bolo") {
+        if (sub === "create") return handleBOLOCreate(interaction, options.getString("suspect"), options.getString("reason"), options.getString("vehicle"), options.getString("location"));
+        if (sub === "cancel") return handleBOLOCancel(interaction, options.getString("boloid"));
+        if (sub === "list") return handleBOLOList(interaction);
+    }
+
+    // Report
+    if (commandName === "report") {
+        if (sub === "create") return handleReportCreate(interaction, options.getString("type"), options.getString("description"), options.getUser("involved"), options.getString("location"));
+        if (sub === "view") return handleReportView(interaction, options.getString("reportid"));
+        if (sub === "list") return handleReportList(interaction);
+    }
+
+    // Notes
+    if (commandName === "notes") {
+        if (sub === "add") return handleNotesAdd(interaction, options.getUser("user"), options.getString("note"));
+        if (sub === "view") return handleNotesView(interaction, options.getUser("user"));
+        if (sub === "remove") return handleNotesRemove(interaction, options.getString("noteid"));
+    }
+
+    // Tag
+    if (commandName === "tag") {
+        if (sub === "create") return handleTagCreate(interaction, options.getString("name"), options.getString("content"));
+        if (sub === "use") return handleTagUse(interaction, options.getString("name"));
+        if (sub === "delete") return handleTagDelete(interaction, options.getString("name"));
+        if (sub === "list") return handleTagList(interaction);
+    }
+
+    // AFK
+    if (commandName === "afk") {
+        return handleAFK(interaction, options.getString("reason"));
+    }
+
+    // RemindMe
+    if (commandName === "remindme") {
+        return handleRemindMe(interaction, options.getString("time"), options.getString("message"));
     }
 
     const fallbackEmbed = new EmbedBuilder().setTitle("✅ Command Executed").setColor("#00AA00").setDescription(`${commandName} ${sub || ""} completed.`).setTimestamp();

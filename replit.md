@@ -15,6 +15,12 @@ Discord bot for Florida State Roleplay (FSRP) server management built with disco
 - `shifts.json` - Shift tracking data
 - `infractions.json` - Infraction records
 - `departments.json` - Department rosters
+- `loa.json` - Leave of absence requests and resignations
+- `bolo.json` - Be On the Lookout alerts
+- `reports.json` - Filed reports (arrest, incident, force, pursuit, general)
+- `notes.json` - Staff notes on users
+- `tags.json` - Reusable text snippets
+- `afk.json` - AFK status tracking
 
 ## Key Design Decisions
 - **Public responses**: All command results post PUBLICLY via `postPublic()` helper (no ephemeral replies except error messages)
@@ -24,6 +30,8 @@ Discord bot for Florida State Roleplay (FSRP) server management built with disco
 - **In-memory training**: `currentTraining` is not persisted to JSON
 - **Access control**: `hasAccess()` checks `MANAGER_ROLE_ID` and `OWNER_ID`
 - **Global registration**: Slash commands registered globally (not guild-specific)
+- **AFK auto-remove**: AFK status automatically removed when user sends a message; mentions of AFK users show their AFK reason
+- **Reminders**: In-memory timers (max 24h), not persisted across restarts
 
 ## Environment Variables
 - `BOT_TOKEN` (secret) - Discord bot token
@@ -32,7 +40,7 @@ Discord bot for Florida State Roleplay (FSRP) server management built with disco
 - `MANAGER_ROLE_ID` - Role ID for access control
 - `GUILD_ID` (optional) - For guild-specific command registration
 
-## Command Categories (30+ commands)
+## Command Categories (40+ commands)
 - **Embed**: create, edit, delete, send, list, preview, color, footer, image, thumbnail
 - **Department**: create, delete, list, addrole, removerole, members
 - **Session**: start, end, pause, resume, view, announce, vote
@@ -48,6 +56,14 @@ Discord bot for Florida State Roleplay (FSRP) server management built with disco
 - **Court**: file, list, sentence
 - **Hiring**: apply, applications (list/accept/reject), hire
 - **Whitelist**: add, remove, list
+- **LOA**: request, approve, deny, list, cancel
+- **Resignation**: submit with reason and optional department
+- **BOLO**: create, cancel, list (Be On the Lookout alerts)
+- **Report**: create (arrest/incident/force/pursuit/general), view, list
+- **Notes**: add, view, remove (staff notes on users)
+- **Tag**: create, use, delete, list (reusable text snippets)
+- **AFK**: set status (auto-removes on message)
+- **RemindMe**: set timed reminders (up to 24h)
 - **Other**: incident, dutystatus, patrol, globalban, ping, help, shutdown
 
 ## Workflow
