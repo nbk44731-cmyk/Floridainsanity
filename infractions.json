@@ -13,6 +13,14 @@
       "reason": "Test",
       "moderator": "sports.szn",
       "date": "2026-03-08T23:10:10.840Z"
+    },
+    {
+      "id": "FSRP-1773018770447",
+      "type": "Termination",
+      "reason": "Test",
+      "moderator": "sports.szn",
+      "date": "2026-03-09T01:12:50.447Z",
+      "appealable": false
     }
   ],
   "1478880843492491518": [

@@ -535,9 +535,9 @@ async function handleInfractionAdd(target, options){
     .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
     .setColor(typeColors[type] || "#FF6B6B")
     .addFields(
+      { name: "👤 Member", value: `<@${user.id}>`, inline: true },
       { name: "📋 Infraction Type", value: typeNames[type], inline: true },
       { name: "🔖 Case ID", value: `\`${caseID}\``, inline: true },
-      { name: "\u200b", value: "\u200b", inline: true },
       { name: "📝 Reason", value: reason },
       { name: "🔴 Appealable", value: appealable ? "✅ Yes — Use `/admin appeal` to appeal" : "❌ No — This infraction cannot be appealed", inline: false }
     ).setTimestamp();
