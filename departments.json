@@ -15,5 +15,16 @@
       "status": "pending",
       "date": "2026-03-09T00:06:58.814Z"
     }
-  ]
+  ],
+  "appSetups": {
+    "staff": {
+      "position": "Staff",
+      "questions": [
+        "Test"
+      ],
+      "resultChannel": null,
+      "createdBy": "1372332178905763840",
+      "date": "2026-03-09T00:21:02.885Z"
+    }
+  }
 }
