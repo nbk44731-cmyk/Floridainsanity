@@ -62,13 +62,24 @@ async function postPublic(interaction, embed){
       if(selected) channel = selected;
     } catch(e) {}
     if(interaction.isRepliable && interaction.isRepliable() && !interaction.replied && !interaction.deferred){
-      await interaction.deferReply().catch(()=>{});
+      await interaction.deferReply({ ephemeral: true }).catch(()=>{});
     }
     await channel.send({ embeds: [embed] });
-    if(interaction.deferred && !interaction.replied){
+    if(interaction.deferred){
       await interaction.deleteReply().catch(()=>{});
     }
-  } catch(e) { console.log("Failed to post"); }
+  } catch(e) { console.log("Failed to post", e.message); }
+}
+
+async function postPrivate(interaction, embed){
+  try {
+    if(interaction.isRepliable && interaction.isRepliable() && !interaction.replied && !interaction.deferred){
+      return interaction.reply({ embeds: [embed], ephemeral: true });
+    }
+    if(interaction.deferred){
+      return interaction.editReply({ embeds: [embed] });
+    }
+  } catch(e) { console.log("Failed to post private", e.message); }
 }
 
 // ===== READY =====
@@ -745,7 +756,7 @@ async function handleAppeal(target, type, reason){
   departmentsDB.appeals.push({ id: appealId, userId: target.user.id, type, reason, status: "pending", date: new Date().toISOString() });
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("📝 Appeal Submitted").setColor("#FFD700").addFields({ name: "Type", value: type }, { name: "Appeal ID", value: appealId }).setTimestamp();
-  await postPublic(target, embed);
+  await postPrivate(target, embed);
 }
 
 async function handleConfig(target, setting, value){
@@ -754,27 +765,27 @@ async function handleConfig(target, setting, value){
   departmentsDB.config[setting] = value;
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("⚙️ Config Updated").setColor("#00AA00").addFields({ name: "Setting", value: setting }, { name: "Value", value: value }).setTimestamp();
-  await postPublic(target, embed);
+  await postPrivate(target, embed);
 }
 
 async function handleAudit(target){
   if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
-  const embed = new EmbedBuilder().setTitle("📋 Audit Logs").setColor("#5865F2").addFields({ name: "Total Infractions", value: Object.values(infractionsDB).reduce((a, b) => a + b.length, 0).toString() }, { name: "Departments", value: Object.keys(departmentsDB).length.toString() }, { name: "Embeds", value: Object.keys(embeds).length.toString() }).setTimestamp();
-  await postPublic(target, embed);
+  const embed = new EmbedBuilder().setTitle("📋 Audit Logs").setColor("#5865F2").addFields({ name: "Total Infractions", value: Object.values(infractionsDB).reduce((a, b) => a + b.length, 0).toString() }, { name: "Departments", value: Object.keys(departmentsDB).length.toString() }, { name: "Embeds", value: Object.keys(embedsDB).length.toString() }).setTimestamp();
+  await postPrivate(target, embed);
 }
 
 async function handleBackup(target){
   if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
-  const backup = { embeds, sessions: sessionDB, shifts: shiftsDB, infractions: infractionsDB, departments: departmentsDB, timestamp: new Date().toISOString() };
+  const backup = { embeds: embedsDB, sessions: sessionsDB, shifts: shiftsDB, infractions: infractionsDB, departments: departmentsDB, timestamp: new Date().toISOString() };
   saveJSON(`./backup-${Date.now()}.json`, backup);
   const embed = new EmbedBuilder().setTitle("💾 Backup Created").setColor("#00AA00").addFields({ name: "Status", value: "Backup successful" }).setTimestamp();
-  await postPublic(target, embed);
+  await postPrivate(target, embed);
 }
 
 async function handleRestore(target){
   if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
   const embed = new EmbedBuilder().setTitle("⚠️ Restore Request").setColor("#FFD700").addFields({ name: "Status", value: "Contact bot administrator to restore backup" }).setTimestamp();
-  await postPublic(target, embed);
+  await postPrivate(target, embed);
 }
 
 // 📊 STATS
@@ -1271,7 +1282,7 @@ async function handleNotesAdd(target, user, note){
   saveJSON("./notes.json", notesDB);
   const embed = new EmbedBuilder().setTitle("📝 Note Added").setColor("#00AA00")
     .addFields({ name: "Note ID", value: `\`${noteId}\`` }, { name: "Content", value: note }).setTimestamp();
-  await postPublic(target, embed);
+  await postPrivate(target, embed);
 }
 
 async function handleNotesView(target, user){
@@ -1281,7 +1292,7 @@ async function handleNotesView(target, user){
   const embed = new EmbedBuilder().setTitle("📝 Staff Notes").setColor("#5865F2");
   notes.slice(-20).forEach(n => embed.addFields({ name: `${n.id}`, value: `${n.note}\n**Date:** ${new Date(n.date).toLocaleDateString()}` }));
   embed.setFooter({ text: notes.length > 20 ? `Showing 20 of ${notes.length}` : `Total: ${notes.length}` }).setTimestamp();
-  await postPublic(target, embed);
+  await postPrivate(target, embed);
 }
 
 async function handleNotesRemove(target, noteId){
@@ -1297,7 +1308,7 @@ async function handleNotesRemove(target, noteId){
   if(!found) return target.reply?.({ content: "❌ Note not found.", ephemeral: true });
   saveJSON("./notes.json", notesDB);
   const embed = new EmbedBuilder().setTitle("🗑️ Note Removed").setColor("#00AA00").addFields({ name: "Note ID", value: `\`${noteId}\`` }).setTimestamp();
-  await postPublic(target, embed);
+  await postPrivate(target, embed);
 }
 
 // ===== TAG HANDLERS =====
