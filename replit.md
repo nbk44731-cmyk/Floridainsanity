@@ -45,7 +45,7 @@ Discord bot for Florida State Roleplay (FSRP) server management built with disco
 ## Command Categories (40+ commands)
 - **Embed**: create, edit, delete, send, list, preview, color, footer, image, thumbnail
 - **Department**: create, delete, list, addrole, removerole, members
-- **Session**: start, end, pause, resume, view, announce, vote
+- **Session**: start, end, pause, resume, view, announce, vote, shutdown, full, low
 - **Shift**: start, end, stats, leaderboard
 - **Promotion**: promote, demote, list
 - **Infraction**: add, history, remove, list (types: investigation, termination, suspension, strike, warning, activity)

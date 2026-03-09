@@ -116,7 +116,10 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("resume").setDescription("Resume the session").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
       .addSubcommand(s=>s.setName("view").setDescription("View session status").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
       .addSubcommand(s=>s.setName("announce").setDescription("Announce the session").addStringOption(o=>o.setName("message").setDescription("Announcement").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
-      .addSubcommand(s=>s.setName("vote").setDescription("Start a session vote").addStringOption(o=>o.setName("question").setDescription("The question to vote on").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false))),
+      .addSubcommand(s=>s.setName("vote").setDescription("Start a session vote").addStringOption(o=>o.setName("question").setDescription("The question to vote on").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("shutdown").setDescription("Announce session shutdown").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("full").setDescription("Announce session is full").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("low").setDescription("Announce session is low").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false))),
     new SlashCommandBuilder().setName("shift").setDescription("Shift commands")
       .addSubcommand(s=>s.setName("start").setDescription("Start your shift").addStringOption(o=>o.setName("department").setDescription("Department").setRequired(false)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
       .addSubcommand(s=>s.setName("end").setDescription("End your shift").addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
@@ -355,25 +358,100 @@ async function handleSessionStart(target){
   if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
   sessionsDB.active = { start: Date.now(), status: "OPEN" };
   saveJSON("./sessions.json", sessionsDB);
-  const embed = new EmbedBuilder().setTitle("🎬 Session Started").setColor("#00AA00").addFields({ name: "Status", value: "OPEN" }).setTimestamp();
+  const embed = new EmbedBuilder()
+    .setTitle("🎬 SESSION STARTED")
+    .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n**A new session is now LIVE!**\n\nAll units are cleared to join.\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    .setColor("#00AA00")
+    .setTimestamp();
   await postPublic(target, embed);
 }
 
 async function handleSessionEnd(target){ 
   if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
   if(!sessionsDB.active) return target.reply?.({ content: "❌ No active session.", ephemeral: true });
-  const name = sessionsDB.active.name;
+  const duration = Math.floor((Date.now() - sessionsDB.active.start) / 60000);
   delete sessionsDB.active;
   saveJSON("./sessions.json", sessionsDB);
-  const embed = new EmbedBuilder().setTitle("⏹️ Session Ended").setColor("#FF6B6B").addFields({ name: "Session", value: name }).setTimestamp();
+  const embed = new EmbedBuilder().setTitle("⏹️ Session Ended").setColor("#FF6B6B")
+    .setDescription("The session has officially ended. Thank you for participating!")
+    .addFields({ name: "Duration", value: `${duration} minutes` }).setTimestamp();
   await postPublic(target, embed);
 }
 
 async function handleSessionView(target){ 
   if(!sessionsDB.active) return target.reply?.({ content: "❌ No active session.", ephemeral: true });
   const s = sessionsDB.active;
-  const duration = Math.floor((Date.now() - s.start) / 1000);
-  const embed = new EmbedBuilder().setTitle("📊 Session Status").setColor("#5865F2").addFields({ name: "Name", value: s.name, inline: true }, { name: "Duration", value: `${duration}s`, inline: true }).setTimestamp();
+  const duration = Math.floor((Date.now() - s.start) / 60000);
+  const embed = new EmbedBuilder().setTitle("📊 Session Status").setColor("#5865F2")
+    .addFields({ name: "Status", value: s.status, inline: true }, { name: "Duration", value: `${duration} minutes`, inline: true }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleSessionShutdown(target){
+  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(sessionsDB.active) { delete sessionsDB.active; saveJSON("./sessions.json", sessionsDB); }
+  const embed = new EmbedBuilder()
+    .setTitle("🔴 SESSION SHUTDOWN")
+    .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n**The session has been shut down.**\n\nAll units are to go 10-42 (end of watch).\nThank you for your service today.\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    .setColor("#FF0000")
+    .setImage("https://i.imgur.com/8GFKKaP.png")
+    .setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleSessionFull(target){
+  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const embed = new EmbedBuilder()
+    .setTitle("🟢 SESSION FULL")
+    .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n**The session is currently FULL.**\n\nNo additional units are being accepted at this time.\nPlease standby for further announcements.\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    .setColor("#00FF00")
+    .setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleSessionLow(target){
+  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const embed = new EmbedBuilder()
+    .setTitle("🟡 SESSION LOW")
+    .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n**The session is running LOW on players.**\n\nAll available units are requested to join.\nHelp keep the session alive!\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    .setColor("#FFD700")
+    .setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleSessionPause(target){
+  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!sessionsDB.active) return target.reply?.({ content: "❌ No active session.", ephemeral: true });
+  sessionsDB.active.status = "PAUSED";
+  saveJSON("./sessions.json", sessionsDB);
+  const embed = new EmbedBuilder()
+    .setTitle("⏸️ SESSION PAUSED")
+    .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n**The session has been paused.**\n\nPlease standby for further updates.\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    .setColor("#FFA500")
+    .setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleSessionResume(target){
+  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!sessionsDB.active) return target.reply?.({ content: "❌ No active session.", ephemeral: true });
+  sessionsDB.active.status = "OPEN";
+  saveJSON("./sessions.json", sessionsDB);
+  const embed = new EmbedBuilder()
+    .setTitle("▶️ SESSION RESUMED")
+    .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n**The session has been resumed!**\n\nAll units are cleared to continue.\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    .setColor("#00AA00")
+    .setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleSessionAnnounce(target, message){
+  if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const embed = new EmbedBuilder()
+    .setTitle("📢 SESSION ANNOUNCEMENT")
+    .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n" + message + "\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    .setColor("#5865F2")
+    .setTimestamp();
   await postPublic(target, embed);
 }
 
@@ -445,17 +523,24 @@ async function handleInfractionAdd(target, options){
   const caseID = "FSRP-" + generateID();
   
   const typeNames = { investigation: "Under Investigation", termination: "Termination", suspension: "Suspension", strike: "Strike", warning: "Warning", activity: "Activity Notice" };
+  const typeColors = { investigation: "#FFA500", termination: "#FF0000", suspension: "#FF4500", strike: "#FF6B6B", warning: "#FFD700", activity: "#5865F2" };
+  const typeIcons = { investigation: "🔍", termination: "🔴", suspension: "⛔", strike: "⚡", warning: "⚠️", activity: "📋" };
   
   if(!infractionsDB[user.id]) infractionsDB[user.id] = [];
   infractionsDB[user.id].push({ id: caseID, type: typeNames[type], reason, moderator: target.member?.user.username || "System", date: new Date().toISOString(), appealable });
   saveJSON("./infractions.json", infractionsDB);
   
-  const embed = new EmbedBuilder().setTitle("⚠️ Infraction Issued").setColor("#FF6B6B").addFields(
-    { name: "📋 Type", value: typeNames[type], inline: true },
-    { name: "📝 Reason", value: reason, inline: false },
-    { name: "🔖 Case ID", value: `\`${caseID}\`` },
-    { name: "🔴 Appealable", value: appealable ? "✅ Yes" : "❌ No", inline: true }
-  ).setTimestamp();
+  const embed = new EmbedBuilder()
+    .setTitle(`${typeIcons[type] || "⚠️"} ${typeNames[type].toUpperCase()}`)
+    .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    .setColor(typeColors[type] || "#FF6B6B")
+    .addFields(
+      { name: "📋 Infraction Type", value: typeNames[type], inline: true },
+      { name: "🔖 Case ID", value: `\`${caseID}\``, inline: true },
+      { name: "\u200b", value: "\u200b", inline: true },
+      { name: "📝 Reason", value: reason },
+      { name: "🔴 Appealable", value: appealable ? "✅ Yes — Use `/admin appeal` to appeal" : "❌ No — This infraction cannot be appealed", inline: false }
+    ).setTimestamp();
   await postPublic(target, embed);
 }
 
@@ -543,7 +628,14 @@ async function handlePromote(target,userID,rank){
   if(!departmentsDB.promotions) departmentsDB.promotions = {};
   departmentsDB.promotions[userID] = { rank, date: new Date().toISOString(), promotedBy: target.member?.user.username };
   saveJSON("./departments.json", departmentsDB);
-  const embed = new EmbedBuilder().setTitle("⬆️ User Promoted").setColor("#FFD700").addFields({ name: "User ID", value: userID }, { name: "New Rank", value: rank }).setTimestamp();
+  const embed = new EmbedBuilder()
+    .setTitle("⬆️ PROMOTION")
+    .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n🎉 **Congratulations on your promotion!**\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    .setColor("#FFD700")
+    .addFields(
+      { name: "👤 Member", value: `<@${userID}>`, inline: true },
+      { name: "⭐ New Rank", value: rank, inline: true }
+    ).setTimestamp();
   await postPublic(target, embed);
 }
 
@@ -552,7 +644,14 @@ async function handleDemote(target,userID,rank){
   if(!departmentsDB.promotions) departmentsDB.promotions = {};
   departmentsDB.promotions[userID] = { rank, date: new Date().toISOString(), demotedBy: target.member?.user.username };
   saveJSON("./departments.json", departmentsDB);
-  const embed = new EmbedBuilder().setTitle("⬇️ User Demoted").setColor("#FF6B6B").addFields({ name: "User ID", value: userID }, { name: "New Rank", value: rank }).setTimestamp();
+  const embed = new EmbedBuilder()
+    .setTitle("⬇️ DEMOTION")
+    .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    .setColor("#FF6B6B")
+    .addFields(
+      { name: "👤 Member", value: `<@${userID}>`, inline: true },
+      { name: "📉 New Rank", value: rank, inline: true }
+    ).setTimestamp();
   await postPublic(target, embed);
 }
 
@@ -1115,6 +1214,9 @@ client.on("messageCreate", async message=>{
     case "session-end": handleSessionEnd(message); break;
     case "session-view": handleSessionView(message); break;
     case "session-vote": handleSessionVote(message,args[0]); break;
+    case "session-shutdown": handleSessionShutdown(message); break;
+    case "session-full": handleSessionFull(message); break;
+    case "session-low": handleSessionLow(message); break;
     case "shift-start": handleShiftStart(message,args[0]); break;
     case "shift-end": handleShiftEnd(message); break;
     case "shift-view": handleShiftView(message); break;
@@ -1526,10 +1628,12 @@ client.on("interactionCreate", async interaction=>{
         if (sub === "end") return handleSessionEnd(interaction);
         if (sub === "view") return handleSessionView(interaction);
         if (sub === "vote") return handleSessionVote(interaction, options.getString("question"));
-        if (sub === "pause" || sub === "resume" || sub === "announce") {
-          const embed = new EmbedBuilder().setTitle(`📢 Session ${sub}`).setColor("#5865F2").setDescription(`Session ${sub} executed.`).setTimestamp();
-          return postPublic(interaction, embed);
-        }
+        if (sub === "shutdown") return handleSessionShutdown(interaction);
+        if (sub === "full") return handleSessionFull(interaction);
+        if (sub === "low") return handleSessionLow(interaction);
+        if (sub === "pause") return handleSessionPause(interaction);
+        if (sub === "resume") return handleSessionResume(interaction);
+        if (sub === "announce") return handleSessionAnnounce(interaction, options.getString("message"));
     }
 
     // Shifts
