@@ -1,5 +1,19 @@
 {
   "Test": [],
   "Florida Highway Patrol": [],
-  "test": []
+  "test": [],
+  "whitelist": [
+    "1372332178905763840"
+  ],
+  "applications": [
+    {
+      "id": "APP-1773014818814",
+      "userId": "1372332178905763840",
+      "username": "sports.szn",
+      "position": "Any",
+      "reason": "test",
+      "status": "pending",
+      "date": "2026-03-09T00:06:58.814Z"
+    }
+  ]
 }

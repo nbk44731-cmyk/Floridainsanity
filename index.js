@@ -61,9 +61,12 @@ async function postPublic(interaction, embed){
       const selected = interaction.options?.getChannel("channel");
       if(selected) channel = selected;
     } catch(e) {}
-    await channel.send({ embeds: [embed] });
     if(interaction.isRepliable && interaction.isRepliable() && !interaction.replied && !interaction.deferred){
-      await interaction.reply({ content: "✅", ephemeral: true }).catch(()=>{});
+      await interaction.deferReply().catch(()=>{});
+    }
+    await channel.send({ embeds: [embed] });
+    if(interaction.deferred && !interaction.replied){
+      await interaction.deleteReply().catch(()=>{});
     }
   } catch(e) { console.log("Failed to post"); }
 }
@@ -160,7 +163,11 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("file").setDescription("File a case").addUserOption(o=>o.setName("defendant").setDescription("Defendant").setRequired(true)).addStringOption(o=>o.setName("charges").setDescription("Charges").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
       .addSubcommand(s=>s.setName("list").setDescription("List all cases").addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false))),
     new SlashCommandBuilder().setName("sentence").setDescription("Assign sentence").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)).addStringOption(o=>o.setName("sentence").setDescription("Sentence").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)),
-    new SlashCommandBuilder().setName("apply").setDescription("Submit job application").addStringOption(o=>o.setName("position").setDescription("Position").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Why you want this position").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)),
+    new SlashCommandBuilder().setName("apply").setDescription("Application system")
+      .addSubcommand(s=>s.setName("start").setDescription("Start an application").addStringOption(o=>o.setName("position").setDescription("Position to apply for").setRequired(true)))
+      .addSubcommand(s=>s.setName("setup").setDescription("Set up application questions").addStringOption(o=>o.setName("position").setDescription("Position name").setRequired(true)).addStringOption(o=>o.setName("questions").setDescription("Questions separated by | (e.g. Name?|Age?|Why join?)").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Channel to post results").setRequired(false)))
+      .addSubcommand(s=>s.setName("questions").setDescription("View questions for a position").addStringOption(o=>o.setName("position").setDescription("Position name").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("remove").setDescription("Remove a position setup").addStringOption(o=>o.setName("position").setDescription("Position name").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false))),
     new SlashCommandBuilder().setName("applications").setDescription("Manage applications")
       .addSubcommand(s=>s.setName("list").setDescription("View pending applications").addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
       .addSubcommand(s=>s.setName("accept").setDescription("Accept application").addStringOption(o=>o.setName("appid").setDescription("Application ID").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
@@ -873,13 +880,107 @@ async function handleSentence(target, user, sentence){
 }
 
 // 💼 HIRING
-async function handleApply(target, position, reason){
-  if(!departmentsDB.applications) departmentsDB.applications = [];
-  const appId = `APP-${Date.now()}`;
-  departmentsDB.applications.push({ id: appId, userId: target.user.id, username: target.user.username, position, reason, status: "pending", date: new Date().toISOString() });
+const activeApplications = new Map();
+
+async function handleApplySetup(target, position, questionsStr){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  const questions = questionsStr.split("|").map(q => q.trim()).filter(q => q.length > 0);
+  if(questions.length === 0) return target.reply?.({ content: "❌ Provide at least one question.", ephemeral: true });
+  if(!departmentsDB.appSetups) departmentsDB.appSetups = {};
+  let resultChannel = null;
+  try { resultChannel = target.options?.getChannel("channel")?.id || null; } catch(e) {}
+  departmentsDB.appSetups[position.toLowerCase()] = { position, questions, resultChannel, createdBy: target.member?.user.id, date: new Date().toISOString() };
   saveJSON("./departments.json", departmentsDB);
-  const embed = new EmbedBuilder().setTitle("💼 Application Submitted").setColor("#00AA00").addFields({ name: "Position", value: position }, { name: "App ID", value: appId }, { name: "Status", value: "Pending Review" }).setTimestamp();
+  const embed = new EmbedBuilder().setTitle("✅ Application Setup Complete").setColor("#00AA00")
+    .addFields({ name: "Position", value: position }, { name: "Questions", value: questions.map((q, i) => `**${i+1}.** ${q}`).join("\n") }).setTimestamp();
   await postPublic(target, embed);
+}
+
+async function handleApplyQuestions(target, position){
+  if(!departmentsDB.appSetups) departmentsDB.appSetups = {};
+  const setup = departmentsDB.appSetups[position.toLowerCase()];
+  if(!setup) return target.reply?.({ content: "❌ No application setup found for that position.", ephemeral: true });
+  const embed = new EmbedBuilder().setTitle(`📋 ${setup.position} — Application Questions`).setColor("#5865F2")
+    .setDescription(setup.questions.map((q, i) => `**${i+1}.** ${q}`).join("\n")).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleApplyRemove(target, position){
+  if(target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
+  if(!departmentsDB.appSetups || !departmentsDB.appSetups[position.toLowerCase()]) return target.reply?.({ content: "❌ No setup found.", ephemeral: true });
+  delete departmentsDB.appSetups[position.toLowerCase()];
+  saveJSON("./departments.json", departmentsDB);
+  const embed = new EmbedBuilder().setTitle("🗑️ Application Setup Removed").setColor("#FF6B6B").addFields({ name: "Position", value: position }).setTimestamp();
+  await postPublic(target, embed);
+}
+
+async function handleApplyStart(interaction, position){
+  if(!departmentsDB.appSetups) departmentsDB.appSetups = {};
+  const setup = departmentsDB.appSetups[position.toLowerCase()];
+  if(!setup) return interaction.reply({ content: "❌ No application setup found for that position. Ask staff to set one up.", ephemeral: true });
+
+  if(activeApplications.has(interaction.user.id)) return interaction.reply({ content: "❌ You already have an application in progress. Finish or wait for it to time out.", ephemeral: true });
+
+  await interaction.reply({ content: `📬 Check your DMs! Your **${setup.position}** application has started.`, ephemeral: true });
+
+  let dmChannel;
+  try {
+    dmChannel = await interaction.user.createDM();
+  } catch(e) {
+    return interaction.followUp({ content: "❌ I couldn't DM you. Make sure your DMs are open.", ephemeral: true });
+  }
+
+  activeApplications.set(interaction.user.id, true);
+  const answers = [];
+
+  const startEmbed = new EmbedBuilder().setTitle(`📋 ${setup.position} Application`).setColor("#5865F2")
+    .setDescription(`You are applying for **${setup.position}**.\nAnswer each question below. You have **2 minutes** per question.\nType \`cancel\` at any time to cancel.`).setTimestamp();
+  await dmChannel.send({ embeds: [startEmbed] });
+
+  for(let i = 0; i < setup.questions.length; i++){
+    const qEmbed = new EmbedBuilder().setTitle(`Question ${i+1} of ${setup.questions.length}`).setDescription(setup.questions[i]).setColor("#FFA500");
+    await dmChannel.send({ embeds: [qEmbed] });
+
+    try {
+      const collected = await dmChannel.awaitMessages({ filter: m => m.author.id === interaction.user.id, max: 1, time: 120000, errors: ["time"] });
+      const answer = collected.first().content;
+      if(answer.toLowerCase() === "cancel"){
+        activeApplications.delete(interaction.user.id);
+        return dmChannel.send({ embeds: [new EmbedBuilder().setTitle("❌ Application Cancelled").setColor("#FF6B6B").setTimestamp()] });
+      }
+      answers.push({ question: setup.questions[i], answer });
+    } catch(e) {
+      activeApplications.delete(interaction.user.id);
+      return dmChannel.send({ embeds: [new EmbedBuilder().setTitle("⏰ Application Timed Out").setDescription("You took too long to answer.").setColor("#FF6B6B").setTimestamp()] });
+    }
+  }
+
+  activeApplications.delete(interaction.user.id);
+
+  const appId = `APP-${Date.now()}`;
+  if(!departmentsDB.applications) departmentsDB.applications = [];
+  departmentsDB.applications.push({ id: appId, userId: interaction.user.id, position: setup.position, answers, status: "pending", date: new Date().toISOString() });
+  saveJSON("./departments.json", departmentsDB);
+
+  const doneEmbed = new EmbedBuilder().setTitle("✅ Application Submitted!").setColor("#00AA00")
+    .setDescription(`Your application for **${setup.position}** has been submitted.\n**App ID:** \`${appId}\``).setTimestamp();
+  await dmChannel.send({ embeds: [doneEmbed] });
+
+  const resultEmbed = new EmbedBuilder().setTitle(`📋 New Application — ${setup.position}`).setColor("#5865F2")
+    .addFields({ name: "App ID", value: `\`${appId}\`` }, { name: "Status", value: "⏳ Pending" });
+  answers.forEach((a, i) => resultEmbed.addFields({ name: `Q${i+1}: ${a.question}`, value: a.answer.substring(0, 1024) }));
+  resultEmbed.setTimestamp();
+
+  if(setup.resultChannel){
+    try {
+      const ch = await client.channels.fetch(setup.resultChannel);
+      if(ch) await ch.send({ embeds: [resultEmbed] });
+    } catch(e) {
+      if(interaction.channel) await interaction.channel.send({ embeds: [resultEmbed] });
+    }
+  } else if(interaction.channel) {
+    await interaction.channel.send({ embeds: [resultEmbed] });
+  }
 }
 
 async function handleApplicationsList(target){
@@ -887,7 +988,10 @@ async function handleApplicationsList(target){
   const pending = apps.filter(a => a.status === "pending");
   if(pending.length === 0) return target.reply?.({ content: "✅ No pending applications.", ephemeral: true });
   const embed = new EmbedBuilder().setTitle("💼 Pending Applications").setColor("#5865F2");
-  pending.slice(0, 10).forEach(a => embed.addFields({ name: a.id, value: `**User:** ${a.username}\n**Position:** ${a.position}` }));
+  pending.slice(0, 10).forEach(a => {
+    const answerCount = a.answers ? a.answers.length : 0;
+    embed.addFields({ name: a.id, value: `**Position:** ${a.position}\n**Answers:** ${answerCount} responses` });
+  });
   embed.setTimestamp();
   await postPublic(target, embed);
 }
@@ -900,6 +1004,10 @@ async function handleApplicationsAccept(target, appId){
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("✅ Application Accepted").setColor("#00AA00").addFields({ name: "Position", value: app.position }, { name: "App ID", value: appId }).setTimestamp();
   await postPublic(target, embed);
+  try {
+    const user = await client.users.fetch(app.userId);
+    if(user) await user.send({ embeds: [new EmbedBuilder().setTitle("🎉 Application Accepted!").setDescription(`Your application for **${app.position}** has been accepted!`).setColor("#00AA00").setTimestamp()] });
+  } catch(e) {}
 }
 
 async function handleApplicationsReject(target, appId){
@@ -910,6 +1018,10 @@ async function handleApplicationsReject(target, appId){
   saveJSON("./departments.json", departmentsDB);
   const embed = new EmbedBuilder().setTitle("❌ Application Rejected").setColor("#FF6B6B").addFields({ name: "App ID", value: appId }).setTimestamp();
   await postPublic(target, embed);
+  try {
+    const user = await client.users.fetch(app.userId);
+    if(user) await user.send({ embeds: [new EmbedBuilder().setTitle("❌ Application Rejected").setDescription(`Your application for **${app.position}** has been rejected.`).setColor("#FF6B6B").setTimestamp()] });
+  } catch(e) {}
 }
 
 async function handleHire(target, user, position){
@@ -1519,7 +1631,10 @@ client.on("interactionCreate", async interaction=>{
 
     // Apply
     if (commandName === "apply") {
-        return handleApply(interaction, options.getString("position"), options.getString("reason"));
+        if (sub === "start") return handleApplyStart(interaction, options.getString("position"));
+        if (sub === "setup") return handleApplySetup(interaction, options.getString("position"), options.getString("questions"));
+        if (sub === "questions") return handleApplyQuestions(interaction, options.getString("position"));
+        if (sub === "remove") return handleApplyRemove(interaction, options.getString("position"));
     }
 
     // Applications
