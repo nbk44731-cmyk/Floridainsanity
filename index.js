@@ -110,7 +110,7 @@ async function registerSlashCommands(){
       .addSubcommand(s=>s.setName("removerole").setDescription("Remove role from department").addStringOption(o=>o.setName("name").setDescription("Department name").setRequired(true)).addRoleOption(o=>o.setName("role").setDescription("Role").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false)))
       .addSubcommand(s=>s.setName("members").setDescription("List department members").addStringOption(o=>o.setName("name").setDescription("Department name").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post to channel").setRequired(false))),
     new SlashCommandBuilder().setName("session").setDescription("Session commands")
-      .addSubcommand(s=>s.setName("start").setDescription("Start a session").addStringOption(o=>o.setName("name").setDescription("Session name").setRequired(true)).addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
+      .addSubcommand(s=>s.setName("start").setDescription("Start a session").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
       .addSubcommand(s=>s.setName("end").setDescription("End the session").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
       .addSubcommand(s=>s.setName("pause").setDescription("Pause the session").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
       .addSubcommand(s=>s.setName("resume").setDescription("Resume the session").addChannelOption(o=>o.setName("channel").setDescription("Post result to this channel").setRequired(false)))
@@ -351,11 +351,11 @@ async function handleEmbedThumbnail(target, id, url){
 }
 
 // 2️⃣ SESSIONS
-async function handleSessionStart(target,name){ 
+async function handleSessionStart(target){ 
   if (target.member && !hasAccess(target.member)) return target.reply?.({ content: "❌ No access.", ephemeral: true });
-  sessionsDB.active = { name, start: Date.now(), status: "OPEN" };
+  sessionsDB.active = { start: Date.now(), status: "OPEN" };
   saveJSON("./sessions.json", sessionsDB);
-  const embed = new EmbedBuilder().setTitle("🎬 Session Started").setColor("#00AA00").addFields({ name: "Session Name", value: name }).setTimestamp();
+  const embed = new EmbedBuilder().setTitle("🎬 Session Started").setColor("#00AA00").addFields({ name: "Status", value: "OPEN" }).setTimestamp();
   await postPublic(target, embed);
 }
 
@@ -1111,7 +1111,7 @@ client.on("messageCreate", async message=>{
     case "embed-add": handleEmbedAdd(message); break;
     case "embed-edit": handleEmbedEdit(message,args[0]); break;
     case "embed-delete": handleEmbedDelete(message,args[0]); break;
-    case "session-start": handleSessionStart(message,args.join(" ")); break;
+    case "session-start": handleSessionStart(message); break;
     case "session-end": handleSessionEnd(message); break;
     case "session-view": handleSessionView(message); break;
     case "session-vote": handleSessionVote(message,args[0]); break;
@@ -1522,7 +1522,7 @@ client.on("interactionCreate", async interaction=>{
 
     // Sessions
     if (commandName === "session") {
-        if (sub === "start") return handleSessionStart(interaction, options.getString("name"));
+        if (sub === "start") return handleSessionStart(interaction);
         if (sub === "end") return handleSessionEnd(interaction);
         if (sub === "view") return handleSessionView(interaction);
         if (sub === "vote") return handleSessionVote(interaction, options.getString("question"));
