@@ -18,8 +18,40 @@ import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "fsrp2025";
+
+function loadContentJSON() {
+  try { return JSON.parse(fs.readFileSync("./content.json", "utf8")); } catch(e) { return {}; }
+}
+
 const app = express();
+app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
+
+app.get("/api/content", (req, res) => {
+  res.json(loadContentJSON());
+});
+
+app.post("/api/admin/login", (req, res) => {
+  const { password } = req.body;
+  if (password === ADMIN_PASSWORD) {
+    res.json({ success: true });
+  } else {
+    res.status(401).json({ success: false, error: "Invalid password" });
+  }
+});
+
+app.post("/api/content", (req, res) => {
+  try {
+    const current = loadContentJSON();
+    const updated = { ...current, ...req.body };
+    fs.writeFileSync("./content.json", JSON.stringify(updated, null, 2));
+    res.json({ success: true });
+  } catch(e) {
+    res.status(500).json({ success: false, error: "Failed to save" });
+  }
+});
+
 app.get("/{*splat}", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.listen(5000, "0.0.0.0", () => console.log("Website running on port 5000"));
 
