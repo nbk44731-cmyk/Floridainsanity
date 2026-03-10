@@ -6,10 +6,15 @@ Discord bot for Florida State Roleplay (FSRP) server management built with disco
 ## Tech Stack
 - Node.js with ES Modules (import/export)
 - discord.js v14
+- Express (web server for landing page)
 - JSON flat file databases
 
 ## Project Structure
-- `index.js` - Single file containing all bot logic (commands, handlers, interaction routing)
+- `index.js` - Single file containing all bot logic + Express web server (port 5000)
+- `public/` - Website files (landing page)
+  - `index.html` - Main landing page
+  - `styles.css` - Website styles
+  - `logo.png` - FSRP logo
 - `embeds.json` - Stored embed templates
 - `sessions.json` - Session and vote data
 - `shifts.json` - Shift tracking data
