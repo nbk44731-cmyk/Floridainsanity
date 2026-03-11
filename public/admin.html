@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FSRP Content Manager</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #0a0f14;
+      color: #e6f1ff;
+      min-height: 100vh;
+    }
+
+    .top-bar {
+      background: #0d1117;
+      border-bottom: 1px solid rgba(0, 229, 255, 0.1);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+    .top-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .top-bar-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #00838F, #00BCD4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.65rem;
+      color: white;
+      letter-spacing: 1px;
+    }
+    .top-bar h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: #e6f1ff;
+    }
+    .top-bar-sub {
+      font-size: 0.78rem;
+      color: #6a8a92;
+    }
+    .top-bar-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .status-msg {
+      font-size: 0.85rem;
+      color: #6a8a92;
+      margin-right: 8px;
+      transition: color 0.3s;
+    }
+    .status-msg.success { color: #00E5FF; }
+    .status-msg.error { color: #f87171; }
+
+    .btn {
+      padding: 9px 22px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+    }
+    .btn-save {
+      background: linear-gradient(135deg, #00838F, #00BCD4);
+      color: white;
+    }
+    .btn-save:hover { box-shadow: 0 4px 16px rgba(0, 188, 212, 0.3); }
+    .btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-back {
+      background: rgba(255, 255, 255, 0.06);
+      color: #80DEEA;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .btn-back:hover { background: rgba(255, 255, 255, 0.1); }
+
+    .login-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 70px);
+      padding: 2rem;
+    }
+    .login-card {
+      background: #0d1117;
+      border: 1px solid rgba(0, 229, 255, 0.1);
+      border-radius: 16px;
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    }
+    .login-card h2 {
+      color: #e6f1ff;
+      font-size: 1.4rem;
+      margin-bottom: 0.4rem;
+    }
+    .login-card .sub {
+      color: #6a8a92;
+      font-size: 0.9rem;
+      margin-bottom: 1.5rem;
+    }
+    .login-card label {
+      display: block;
+      color: #80DEEA;
+      font-size: 0.82rem;
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+    .login-card input {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: white;
+      font-size: 1rem;
+      outline: none;
+      margin-bottom: 1rem;
+      box-sizing: border-box;
+    }
+    .login-card input:focus {
+      border-color: #00BCD4;
+      box-shadow: 0 0 0 3px rgba(0, 188, 212, 0.1);
+    }
+    .login-card .btn-login {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #00838F, #00BCD4);
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .login-card .btn-login:hover {
+      box-shadow: 0 4px 20px rgba(0, 188, 212, 0.3);
+    }
+    .login-error {
+      color: #f87171;
+      font-size: 0.85rem;
+      padding: 8px 12px;
+      background: rgba(248, 113, 113, 0.08);
+      border-radius: 8px;
+      border: 1px solid rgba(248, 113, 113, 0.15);
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .editor-wrap {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 2rem;
+      display: none;
+    }
+
+    .section-block {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      margin-bottom: 1.5rem;
+      overflow: hidden;
+    }
+    .section-header {
+      padding: 1rem 1.25rem;
+      background: rgba(0, 188, 212, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+      transition: background 0.2s;
+    }
+    .section-header:hover {
+      background: rgba(0, 188, 212, 0.08);
+    }
+    .section-header h3 {
+      color: #00BCD4;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-header h3::before {
+      content: '';
+      width: 3px;
+      height: 14px;
+      background: #00BCD4;
+      border-radius: 2px;
+    }
+    .section-arrow {
+      color: #6a8a92;
+      font-size: 0.8rem;
+      transition: transform 0.2s;
+    }
+    .section-block.collapsed .section-arrow {
+      transform: rotate(-90deg);
+    }
+    .section-block.collapsed .section-content {
+      display: none;
+    }
+    .section-content {
+      padding: 1.25rem;
+    }
+
+    .field {
+      margin-bottom: 1rem;
+    }
+    .field:last-child {
+      margin-bottom: 0;
+    }
+    .field label {
+      display: block;
+      color: #6a8a92;
+      font-size: 0.78rem;
+      font-weight: 500;
+      margin-bottom: 5px;
+    }
+    .field input,
+    .field textarea {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      color: #e6f1ff;
+      font-size: 0.9rem;
+      font-family: inherit;
+      outline: none;
+      transition: all 0.2s;
+      box-sizing: border-box;
+    }
+    .field input:focus,
+    .field textarea:focus {
+      border-color: #00BCD4;
+      background: rgba(0, 188, 212, 0.04);
+      box-shadow: 0 0 0 3px rgba(0, 188, 212, 0.08);
+    }
+    .field textarea {
+      min-height: 70px;
+      resize: vertical;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="top-bar-left">
+      <div class="top-bar-logo">FSRP</div>
+      <div>
+        <h1>Content Manager</h1>
+        <div class="top-bar-sub">Edit your website content</div>
+      </div>
+    </div>
+    <div class="top-bar-actions" id="editorActions" style="display:none;">
+      <span class="status-msg" id="statusMsg"></span>
+      <a href="/" class="btn btn-back">View Site</a>
+      <button class="btn btn-save" id="saveBtn">Save Changes</button>
+    </div>
+  </div>
+
+  <div class="login-wrap" id="loginWrap">
+    <div class="login-card">
+      <h2>Welcome back</h2>
+      <p class="sub">Sign in to manage your website content</p>
+      <div class="login-error" id="loginError"></div>
+      <label>Admin Password</label>
+      <input type="password" id="passInput" placeholder="Enter password" autofocus>
+      <button class="btn-login" id="loginBtn">Sign In</button>
+    </div>
+  </div>
+
+  <div class="editor-wrap" id="editorWrap"></div>
+
+  <script>
+    let contentData = {};
+
+    const fieldLabels = {
+      hero_title: "Main Title",
+      hero_tagline: "Tagline",
+      hero_btn_primary: "Primary Button Text",
+      hero_btn_primary_link: "Primary Button Link",
+      hero_btn_secondary: "Secondary Button Text",
+      features_title: "Section Title",
+      features_subtitle: "Section Subtitle",
+      feature_1_title: "Feature 1 Title", feature_1_desc: "Feature 1 Description",
+      feature_2_title: "Feature 2 Title", feature_2_desc: "Feature 2 Description",
+      feature_3_title: "Feature 3 Title", feature_3_desc: "Feature 3 Description",
+      feature_4_title: "Feature 4 Title", feature_4_desc: "Feature 4 Description",
+      feature_5_title: "Feature 5 Title", feature_5_desc: "Feature 5 Description",
+      feature_6_title: "Feature 6 Title", feature_6_desc: "Feature 6 Description",
+      feature_7_title: "Feature 7 Title", feature_7_desc: "Feature 7 Description",
+      feature_8_title: "Feature 8 Title", feature_8_desc: "Feature 8 Description",
+      feature_9_title: "Feature 9 Title", feature_9_desc: "Feature 9 Description",
+      stats_title: "Section Title",
+      stats_subtitle: "Section Subtitle",
+      stat_1_number: "Stat 1 Number", stat_1_label: "Stat 1 Label",
+      stat_2_number: "Stat 2 Number", stat_2_label: "Stat 2 Label",
+      stat_3_number: "Stat 3 Number", stat_3_label: "Stat 3 Label",
+      stat_4_number: "Stat 4 Number", stat_4_label: "Stat 4 Label",
+      commands_title: "Section Title",
+      commands_subtitle: "Section Subtitle",
+      cta_title: "Title",
+      cta_text: "Description",
+      cta_btn: "Button Text",
+      cta_btn_link: "Button Link",
+      footer_text: "Footer Text"
+    };
+
+    const fieldSections = {
+      "Hero Section": ["hero_title", "hero_tagline", "hero_btn_primary", "hero_btn_primary_link", "hero_btn_secondary"],
+      "Features": ["features_title", "features_subtitle", "feature_1_title", "feature_1_desc", "feature_2_title", "feature_2_desc", "feature_3_title", "feature_3_desc", "feature_4_title", "feature_4_desc", "feature_5_title", "feature_5_desc", "feature_6_title", "feature_6_desc", "feature_7_title", "feature_7_desc", "feature_8_title", "feature_8_desc", "feature_9_title", "feature_9_desc"],
+      "Statistics": ["stats_title", "stats_subtitle", "stat_1_number", "stat_1_label", "stat_2_number", "stat_2_label", "stat_3_number", "stat_3_label", "stat_4_number", "stat_4_label"],
+      "Commands": ["commands_title", "commands_subtitle"],
+      "Call to Action": ["cta_title", "cta_text", "cta_btn", "cta_btn_link"],
+      "Footer": ["footer_text"]
+    };
+
+    document.getElementById('loginBtn').addEventListener('click', tryLogin);
+    document.getElementById('passInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') tryLogin();
+    });
+
+    async function tryLogin() {
+      const pass = document.getElementById('passInput').value;
+      const errEl = document.getElementById('loginError');
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pass })
+        });
+        const data = await res.json();
+        if (data.success) {
+          errEl.style.display = 'none';
+          await loadContent();
+          document.getElementById('loginWrap').style.display = 'none';
+          document.getElementById('editorWrap').style.display = 'block';
+          document.getElementById('editorActions').style.display = 'flex';
+          buildEditor();
+        } else {
+          errEl.textContent = 'Incorrect password. Please try again.';
+          errEl.style.display = 'block';
+        }
+      } catch(e) {
+        errEl.textContent = 'Connection error. Please try again.';
+        errEl.style.display = 'block';
+      }
+    }
+
+    async function loadContent() {
+      const res = await fetch('/api/content');
+      contentData = await res.json();
+    }
+
+    function buildEditor() {
+      let html = '';
+      for (const [section, fields] of Object.entries(fieldSections)) {
+        html += `<div class="section-block"><div class="section-header" onclick="this.parentElement.classList.toggle('collapsed')"><h3>${section}</h3><span class="section-arrow">&#9660;</span></div><div class="section-content">`;
+        for (const field of fields) {
+          const label = fieldLabels[field] || field;
+          const val = contentData[field] || '';
+          const isLong = field.includes('desc') || field.includes('tagline') || field.includes('subtitle') || field.includes('text');
+          if (isLong) {
+            html += `<div class="field"><label>${label}</label><textarea data-edit="${field}">${val}</textarea></div>`;
+          } else {
+            html += `<div class="field"><label>${label}</label><input type="text" data-edit="${field}" value="${val.replace(/"/g, '&quot;')}"></div>`;
+          }
+        }
+        html += '</div></div>';
+      }
+      document.getElementById('editorWrap').innerHTML = html;
+    }
+
+    document.getElementById('saveBtn').addEventListener('click', async () => {
+      const status = document.getElementById('statusMsg');
+      const saveBtn = document.getElementById('saveBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+      status.className = 'status-msg';
+      status.textContent = '';
+
+      const updates = {};
+      document.querySelectorAll('[data-edit]').forEach(el => {
+        updates[el.getAttribute('data-edit')] = el.value.trim();
+      });
+
+      try {
+        const res = await fetch('/api/content', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updates)
+        });
+        const data = await res.json();
+        if (data.success) {
+          contentData = { ...contentData, ...updates };
+          status.textContent = 'Changes saved successfully';
+          status.className = 'status-msg success';
+        } else {
+          status.textContent = 'Failed to save';
+          status.className = 'status-msg error';
+        }
+      } catch(e) {
+        status.textContent = 'Connection error';
+        status.className = 'status-msg error';
+      }
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Changes';
+      setTimeout(() => { status.textContent = ''; status.className = 'status-msg'; }, 3000);
+    });
+  </script>
+</body>
+</html>
