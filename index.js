@@ -18,7 +18,7 @@ import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "fsrp2025";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "fsrp2026🌴🌊";
 
 function loadContentJSON() {
   try { return JSON.parse(fs.readFileSync("./content.json", "utf8")); } catch(e) { return {}; }
