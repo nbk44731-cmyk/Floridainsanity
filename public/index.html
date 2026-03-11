@@ -530,6 +530,10 @@
   </style>
 
   <script>
+    document.getElementById('adminPanel').addEventListener('keydown', function(e) { e.stopPropagation(); });
+    document.getElementById('adminPanel').addEventListener('keyup', function(e) { e.stopPropagation(); });
+    document.getElementById('adminPanel').addEventListener('keypress', function(e) { e.stopPropagation(); });
+
     let isAuthenticated = false;
     let contentData = {};
 
@@ -603,10 +607,14 @@
         </div>
       `;
       document.getElementById('adminLoginBtn').addEventListener('click', tryLogin);
-      document.getElementById('adminPass').addEventListener('keydown', e => {
+      const passInput = document.getElementById('adminPass');
+      passInput.addEventListener('keydown', e => {
+        e.stopPropagation();
         if (e.key === 'Enter') tryLogin();
       });
-      setTimeout(() => document.getElementById('adminPass').focus(), 150);
+      passInput.addEventListener('keyup', e => e.stopPropagation());
+      passInput.addEventListener('keypress', e => e.stopPropagation());
+      setTimeout(() => passInput.focus(), 150);
     }
 
     function showEditor() {
@@ -631,6 +639,11 @@
         html += '</div>';
       }
       document.getElementById('adminBody').innerHTML = html;
+      document.querySelectorAll('[data-edit]').forEach(el => {
+        ['keydown','keyup','keypress'].forEach(evt => {
+          el.addEventListener(evt, e => e.stopPropagation());
+        });
+      });
     }
 
     document.getElementById('adminTrigger').addEventListener('click', () => {
